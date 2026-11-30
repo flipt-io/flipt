@@ -38,7 +38,7 @@ import (
 	"go.flipt.io/flipt/internal/secrets/file"
 	"go.flipt.io/flipt/internal/telemetry"
 	"go.opentelemetry.io/contrib/bridges/otelzap"
-	"go.opentelemetry.io/otel/log/global"
+	otelapi "go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/sdk/log"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -310,7 +310,7 @@ func run(ctx context.Context, logger *zap.Logger, cfg *config.Config) error {
 			_ = loggerProvider.Shutdown(shutdownCtx)
 		}()
 
-		global.SetLoggerProvider(loggerProvider)
+		otelapi.SetLoggerProvider(loggerProvider)
 		lcore := zapcore.NewTee(logger.Core(), otelzap.NewCore("flipt", otelzap.WithLoggerProvider(loggerProvider)))
 		logger = zap.New(lcore)
 	}
