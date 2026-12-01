@@ -36,6 +36,10 @@ func RequestInput(request flipt.Request) map[string]any {
 		input["namespace"] = *request.Namespace
 	}
 
+	if request.EvaluationType != "" {
+		input["evaluation_type"] = string(request.EvaluationType)
+	}
+
 	return input
 }
 
