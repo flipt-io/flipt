@@ -40,6 +40,14 @@ func RequestInput(request flipt.Request) map[string]any {
 		input["evaluation_type"] = string(request.EvaluationType)
 	}
 
+	if evaluation := request.Evaluation; evaluation != nil {
+		input["evaluation"] = map[string]any{
+			"flag_key":  evaluation.FlagKey,
+			"entity_id": evaluation.EntityID,
+			"context":   evaluation.Context,
+		}
+	}
+
 	return input
 }
 

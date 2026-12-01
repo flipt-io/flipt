@@ -490,6 +490,7 @@ func TestLoad(t *testing.T) {
 						Evaluation: false,
 						OFREP:      false,
 					},
+					EvaluationContextFields: []string{"organization"},
 				}
 
 				return cfg

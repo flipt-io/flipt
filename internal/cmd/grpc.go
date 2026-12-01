@@ -446,6 +446,7 @@ func NewGRPCServer(
 	if cfg.Authorization.Required {
 		authzOpts := []containers.Option[authzmiddlewaregrpc.InterceptorOptions]{
 			authzmiddlewaregrpc.WithServerSkipsAuthorization(healthsrv),
+			authzmiddlewaregrpc.WithEvaluationContextFields(cfg.Authorization.EvaluationContextFields),
 		}
 
 		// Authorization requires an authentication to evaluate policy against.
