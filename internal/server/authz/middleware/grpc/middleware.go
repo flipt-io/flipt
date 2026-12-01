@@ -202,18 +202,25 @@ func requestsFor(ctx context.Context, req any) ([]flipt.Request, bool) {
 		return requester.Request(), true
 	}
 
-	switch req.(type) {
-	case *ofrep.EvaluateFlagRequest, *ofrep.EvaluateBulkRequest:
-		env, _ := common.FliptEnvironmentFromContext(ctx)
-		ns, _ := common.FliptNamespaceFromContext(ctx)
-		return []flipt.Request{
-			flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
-				flipt.WithEnvironment(env),
-				flipt.WithNamespace(ns)),
-		}, true
+	// OFREP evaluates flags for the OpenFeature targeting key in the context.
+	var evaluation func(*flipt.Request)
+	switch r := req.(type) {
+	case *ofrep.EvaluateFlagRequest:
+		evaluation = flipt.WithEvaluation(r.GetKey(), r.GetContext()["targetingKey"], r.GetContext())
+	case *ofrep.EvaluateBulkRequest:
+		evaluation = flipt.WithEvaluation("", r.GetContext()["targetingKey"], r.GetContext())
+	default:
+		return nil, false
 	}
 
-	return nil, false
+	env, _ := common.FliptEnvironmentFromContext(ctx)
+	ns, _ := common.FliptNamespaceFromContext(ctx)
+	return []flipt.Request{
+		flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
+			flipt.WithEnvironment(env),
+			flipt.WithNamespace(ns),
+			evaluation),
+	}, true
 }
 
 func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Verifier, fullMethod string, req any) (context.Context, error) {

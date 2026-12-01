@@ -63,6 +63,16 @@ type Request struct {
 	Action Action `json:"action,omitempty"`
 	// EvaluationType is the kind of evaluate request, set when Action is evaluate
 	EvaluationType EvaluationType `json:"evaluation_type,omitempty"`
+	// Evaluation is what a flag evaluation request asks Flipt to evaluate
+	Evaluation *Evaluation `json:"evaluation,omitempty"`
+}
+
+// Evaluation is what a flag evaluation request asks Flipt to evaluate.
+type Evaluation struct {
+	// FlagKey is empty for bulk requests, which evaluate several flags
+	FlagKey  string            `json:"flag_key"`
+	EntityID string            `json:"entity_id"`
+	Context  map[string]string `json:"context"`
 }
 
 // NewRequest creates a new Request with the given parameters
@@ -99,6 +109,12 @@ func WithNamespace(ns string) func(*Request) {
 		if ns != "" {
 			r.Namespace = &ns
 		}
+	}
+}
+
+func WithEvaluation(flagKey, entityID string, evaluationContext map[string]string) func(*Request) {
+	return func(r *Request) {
+		r.Evaluation = &Evaluation{FlagKey: flagKey, EntityID: entityID, Context: evaluationContext}
 	}
 }
 
