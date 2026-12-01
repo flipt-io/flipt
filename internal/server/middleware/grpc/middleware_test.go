@@ -18,6 +18,7 @@ import (
 	cctx "go.flipt.io/flipt/internal/common"
 	"go.flipt.io/flipt/internal/server/common"
 	"go.flipt.io/flipt/rpc/flipt/evaluation"
+	rpcevaluationv2 "go.flipt.io/flipt/rpc/v2/evaluation"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -413,6 +414,87 @@ func TestFliptHeadersUnaryInterceptor_ListFlagsEnvironment(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.True(t, called)
+		})
+	}
+}
+
+// TestFliptHeadersUnaryInterceptor_SnapshotEnvironment covers the legacy
+// /internal/v1/evaluation/snapshot/namespace/{key} route, which has no
+// environment_key path parameter. The client SDK sends the environment in the
+// X-Flipt-Environment header instead, so authorization and the handler must
+// both resolve the same environment from that header.
+func TestFliptHeadersUnaryInterceptor_SnapshotEnvironment(t *testing.T) {
+	tests := []struct {
+		name           string
+		md             metadata.MD
+		environmentKey string
+		want           string
+	}{
+		{
+			name:           "header sets blank snapshot environment",
+			md:             metadata.New(map[string]string{common.HeaderFliptEnvironment: "stage"}),
+			environmentKey: "",
+			want:           "stage",
+		},
+		{
+			name:           "no header keeps blank snapshot environment",
+			md:             metadata.New(nil),
+			environmentKey: "",
+			want:           "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := metadata.NewIncomingContext(t.Context(), tt.md)
+			req := &rpcevaluationv2.EvaluationNamespaceSnapshotRequest{
+				Key:            "team-a",
+				EnvironmentKey: tt.environmentKey,
+			}
+
+			// Reproduce the server chain: the headers interceptor puts the
+			// X-Flipt-Environment value on the context, then the evaluation
+			// interceptor fills blank request fields from it. Authorization runs
+			// after both, but before the handler.
+			headers := FliptHeadersUnaryInterceptor(zap.NewNop())
+			evaluation := EvaluationUnaryInterceptor()
+
+			var (
+				authorized any
+				called     bool
+			)
+
+			_, err := headers(ctx, req, nil, func(ctx context.Context, req any) (any, error) {
+				// authorization sees the request after EvaluationUnaryInterceptor
+				// has filled it, so capture what the chain produces.
+				_, innerErr := evaluation(ctx, req, nil, func(_ context.Context, req any) (any, error) {
+					r, ok := req.(*rpcevaluationv2.EvaluationNamespaceSnapshotRequest)
+					require.True(t, ok)
+					authorized = r
+					called = true
+					return nil, nil
+				})
+				return nil, innerErr
+			})
+			require.NoError(t, err)
+			require.True(t, called)
+
+			r, ok := authorized.(*rpcevaluationv2.EvaluationNamespaceSnapshotRequest)
+			require.True(t, ok)
+			assert.Equal(t, tt.want, r.EnvironmentKey)
+
+			// authorization derives its input from Request(), so it must
+			// see the same environment that the handler serves. A blank key
+			// falls back to the default environment, matching the handler's
+			// own fallback when no header is present.
+			requests := r.Request()
+			require.Len(t, requests, 1)
+			require.NotNil(t, requests[0].Environment)
+			want := tt.want
+			if want == "" {
+				want = flipt.DefaultEnvironment
+			}
+			assert.Equal(t, want, *requests[0].Environment)
 		})
 	}
 }
