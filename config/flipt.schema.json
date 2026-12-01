@@ -181,7 +181,8 @@
           "additionalProperties": false,
           "properties": {
             "domain": {
-              "type": "string"
+              "type": "string",
+              "description": "Domain on which to register session cookies. If empty, session cookies are host-only."
             },
             "secure": {
               "type": "boolean"

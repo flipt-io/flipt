@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.flipt.io/flipt/internal/config"
+	"go.flipt.io/flipt/rpc/flipt/auth"
 )
 
 func TestForwardCookies(t *testing.T) {
@@ -17,6 +20,18 @@ func TestForwardCookies(t *testing.T) {
 
 	assert.Equal(t, []string{"state-value"}, md.Get(stateCookieKey))
 	assert.Equal(t, []string{"token-value"}, md.Get(tokenCookieKey))
+}
+
+func TestForwardResponseOptionHostOnlyCookie(t *testing.T) {
+	m := NewHTTPMiddleware(config.AuthenticationSessionConfig{})
+	w := httptest.NewRecorder()
+
+	require.NoError(t, m.ForwardResponseOption(t.Context(), w, &auth.CallbackResponse{ClientToken: "token-value"}))
+
+	cookies := w.Result().Cookies()
+	require.Len(t, cookies, 1)
+	assert.Equal(t, tokenCookieKey, cookies[0].Name)
+	assert.NotContains(t, w.Header().Get("Set-Cookie"), "Domain=")
 }
 
 func TestForwardPrefix(t *testing.T) {
