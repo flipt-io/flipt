@@ -159,10 +159,16 @@ func FliptHeadersStreamInterceptor(logger *zap.Logger) grpc.StreamServerIntercep
 			WrappedContext: ctx,
 		}
 
+		// Only wrap when a header environment is present: without one there is
+		// nothing to fill, so unrelated streaming RPCs keep their exact stream
+		// type and pay no extra RecvMsg indirection.
+		if !hasEnvironment {
+			return handler(srv, wrapped)
+		}
+
 		return handler(srv, &snapshotStream{
 			ServerStream:   wrapped,
 			environmentKey: environmentKey,
-			hasEnvironment: hasEnvironment,
 		})
 	}
 }
@@ -178,7 +184,6 @@ func FliptHeadersStreamInterceptor(logger *zap.Logger) grpc.StreamServerIntercep
 type snapshotStream struct {
 	grpc.ServerStream
 	environmentKey string
-	hasEnvironment bool
 }
 
 func (s *snapshotStream) RecvMsg(m any) error {
@@ -186,7 +191,7 @@ func (s *snapshotStream) RecvMsg(m any) error {
 		return err
 	}
 
-	if r, ok := m.(*rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest); ok && s.hasEnvironment && r.EnvironmentKey == "" {
+	if r, ok := m.(*rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest); ok && r.EnvironmentKey == "" {
 		r.EnvironmentKey = s.environmentKey
 	}
 

@@ -568,8 +568,12 @@ func TestFliptHeadersStreamInterceptor_SnapshotEnvironment(t *testing.T) {
 
 			// The handler reads the request the way the service does: through
 			// RecvMsg on the wrapped stream.
-			var received *rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest
+			var (
+				received   *rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest
+				streamType string
+			)
 			handler := func(_ any, stream grpc.ServerStream) error {
+				streamType = fmt.Sprintf("%T", stream)
 				received = &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{}
 				return stream.RecvMsg(received)
 			}
@@ -578,6 +582,12 @@ func TestFliptHeadersStreamInterceptor_SnapshotEnvironment(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, received)
 			assert.Equal(t, tt.want, received.EnvironmentKey)
+
+			// Without a header nothing can be filled, so the stream must not
+			// gain the extra wrapper or its RecvMsg indirection.
+			if tt.want == "" && tt.environmentKey == "" {
+				assert.NotContains(t, streamType, "snapshotStream")
+			}
 
 			// authorization derives its input from Request(), so it must see
 			// the environment the handler serves
