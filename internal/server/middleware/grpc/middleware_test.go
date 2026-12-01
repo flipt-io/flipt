@@ -41,6 +41,28 @@ type mockStream struct {
 
 func (m *mockStream) Context() context.Context { return m.ctx }
 
+// recvStream hands the configured message to the first RecvMsg call, which is
+// how the server stream wrapper receives the request before authorization.
+type recvStream struct {
+	grpc.ServerStream
+	ctx context.Context
+	msg any
+}
+
+func (m *recvStream) Context() context.Context { return m.ctx }
+
+func (m *recvStream) RecvMsg(msg any) error {
+	target, ok := msg.(*rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest)
+	source, isSource := m.msg.(*rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest)
+	if !ok || !isSource {
+		return nil
+	}
+
+	target.Key = source.GetKey()
+	target.EnvironmentKey = source.GetEnvironmentKey()
+	return nil
+}
+
 func TestValidationUnaryInterceptor(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -437,6 +459,12 @@ func TestFliptHeadersUnaryInterceptor_SnapshotEnvironment(t *testing.T) {
 			want:           "stage",
 		},
 		{
+			name:           "explicit environment is not overwritten",
+			md:             metadata.New(map[string]string{common.HeaderFliptEnvironment: "stage"}),
+			environmentKey: "prod",
+			want:           "prod",
+		},
+		{
 			name:           "no header keeps blank snapshot environment",
 			md:             metadata.New(nil),
 			environmentKey: "",
@@ -488,6 +516,72 @@ func TestFliptHeadersUnaryInterceptor_SnapshotEnvironment(t *testing.T) {
 			// falls back to the default environment, matching the handler's
 			// own fallback when no header is present.
 			requests := r.Request()
+			require.Len(t, requests, 1)
+			require.NotNil(t, requests[0].Environment)
+			want := tt.want
+			if want == "" {
+				want = flipt.DefaultEnvironment
+			}
+			assert.Equal(t, want, *requests[0].Environment)
+		})
+	}
+}
+
+// TestFliptHeadersStreamInterceptor_SnapshotEnvironment covers the streaming
+// sibling over raw gRPC, where the request only reaches the wrapper in RecvMsg
+// and the environment arrives solely in the X-Flipt-Environment header.
+// Authorization reads the message in RecvMsg, so the fill has to happen there.
+func TestFliptHeadersStreamInterceptor_SnapshotEnvironment(t *testing.T) {
+	tests := []struct {
+		name           string
+		md             metadata.MD
+		environmentKey string
+		want           string
+	}{
+		{
+			name:           "header sets blank stream environment",
+			md:             metadata.New(map[string]string{common.HeaderFliptEnvironment: "stage"}),
+			environmentKey: "",
+			want:           "stage",
+		},
+		{
+			name:           "explicit stream environment is not overwritten",
+			md:             metadata.New(map[string]string{common.HeaderFliptEnvironment: "stage"}),
+			environmentKey: "prod",
+			want:           "prod",
+		},
+		{
+			name:           "no header keeps blank stream environment",
+			md:             metadata.New(nil),
+			environmentKey: "",
+			want:           "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := metadata.NewIncomingContext(t.Context(), tt.md)
+			source := &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{
+				Key:            "team-a",
+				EnvironmentKey: tt.environmentKey,
+			}
+
+			// The handler reads the request the way the service does: through
+			// RecvMsg on the wrapped stream.
+			var received *rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest
+			handler := func(_ any, stream grpc.ServerStream) error {
+				received = &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{}
+				return stream.RecvMsg(received)
+			}
+
+			err := FliptHeadersStreamInterceptor(zap.NewNop())(nil, &recvStream{ctx: ctx, msg: source}, &grpc.StreamServerInfo{}, handler)
+			require.NoError(t, err)
+			require.NotNil(t, received)
+			assert.Equal(t, tt.want, received.EnvironmentKey)
+
+			// authorization derives its input from Request(), so it must see
+			// the environment the handler serves
+			requests := received.Request()
 			require.Len(t, requests, 1)
 			require.NotNil(t, requests[0].Environment)
 			want := tt.want
