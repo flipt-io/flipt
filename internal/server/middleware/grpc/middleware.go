@@ -152,50 +152,11 @@ func FliptHeadersStreamInterceptor(logger *zap.Logger) grpc.StreamServerIntercep
 		}
 
 		ctx := contextWithMetadata(stream.Context(), md, logger)
-		environmentKey, hasEnvironment := cctx.FliptEnvironmentFromContext(ctx)
-
-		wrapped := &grpcmiddleware.WrappedServerStream{
+		return handler(srv, &grpcmiddleware.WrappedServerStream{
 			ServerStream:   stream,
 			WrappedContext: ctx,
-		}
-
-		// Only wrap when a header environment is present: without one there is
-		// nothing to fill, so unrelated streaming RPCs keep their exact stream
-		// type and pay no extra RecvMsg indirection.
-		if !hasEnvironment {
-			return handler(srv, wrapped)
-		}
-
-		return handler(srv, &snapshotStream{
-			ServerStream:   wrapped,
-			environmentKey: environmentKey,
 		})
 	}
-}
-
-// snapshotStream fills the environment key of an EvaluationNamespaceSnapshotStreamRequest
-// from the X-Flipt-Environment header before the request reaches authorization.
-//
-// Authorization runs on the first message received by RecvMsg, so the request
-// only becomes available inside the stream wrapper. The stream route's HTTP
-// binding carries environment_key in the path, but raw gRPC callers rely on the
-// header instead, which would otherwise leave authorization evaluating the
-// default environment while the handler serves the header's one.
-type snapshotStream struct {
-	grpc.ServerStream
-	environmentKey string
-}
-
-func (s *snapshotStream) RecvMsg(m any) error {
-	if err := s.ServerStream.RecvMsg(m); err != nil {
-		return err
-	}
-
-	if r, ok := m.(*rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest); ok && r.EnvironmentKey == "" {
-		r.EnvironmentKey = s.environmentKey
-	}
-
-	return nil
 }
 
 // contextWithMetadata adds the flipt environment and namespace to the context if they are present in the metadata.
