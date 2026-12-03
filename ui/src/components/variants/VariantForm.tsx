@@ -47,10 +47,6 @@ const VariantForm = forwardRef((props: VariantFormProps, ref: any) => {
 
   return (
     <Formik
-      validateOnChange
-      validate={(values: IVariant) => {
-        !isNew && handleSubmit(values);
-      }}
       initialValues={{
         key: variant?.key || '',
         name: variant?.name || '',
