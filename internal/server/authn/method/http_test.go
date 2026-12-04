@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,7 +24,7 @@ func TestForwardCookies(t *testing.T) {
 }
 
 func TestForwardResponseOptionHostOnlyCookie(t *testing.T) {
-	m := NewHTTPMiddleware(config.AuthenticationSessionConfig{})
+	m := NewHTTPMiddleware(config.AuthenticationSessionConfig{TokenLifetime: time.Minute})
 	w := httptest.NewRecorder()
 
 	require.NoError(t, m.ForwardResponseOption(t.Context(), w, &auth.CallbackResponse{ClientToken: "token-value"}))
@@ -31,7 +32,50 @@ func TestForwardResponseOptionHostOnlyCookie(t *testing.T) {
 	cookies := w.Result().Cookies()
 	require.Len(t, cookies, 1)
 	assert.Equal(t, tokenCookieKey, cookies[0].Name)
+	assert.True(t, cookies[0].Expires.After(time.Now()))
 	assert.NotContains(t, w.Header().Get("Set-Cookie"), "Domain=")
+}
+
+func TestHandlerStateCookieDomain(t *testing.T) {
+	const (
+		oidcAuthorizePath   = "/auth/v1/method/oidc/google/authorize"
+		githubAuthorizePath = "/auth/v1/method/github/authorize"
+	)
+
+	tests := []struct {
+		name       string
+		domain     string
+		path       string
+		wantDomain string
+	}{
+		{"empty domain is host-only", "", oidcAuthorizePath, ""},
+		{"localhost is host-only", "localhost", githubAuthorizePath, ""},
+		{"custom domain is set", "example.com", oidcAuthorizePath, "example.com"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := NewHTTPMiddleware(config.AuthenticationSessionConfig{
+				Domain:        tt.domain,
+				StateLifetime: time.Minute,
+			})
+			h := m.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com"+tt.path, nil)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+
+			cookies := w.Result().Cookies()
+			require.Len(t, cookies, 1)
+			assert.Equal(t, stateCookieKey, cookies[0].Name)
+			assert.Equal(t, tt.wantDomain, cookies[0].Domain)
+			assert.True(t, cookies[0].Expires.After(time.Now()))
+
+			if tt.wantDomain == "" {
+				assert.NotContains(t, w.Header().Get("Set-Cookie"), "Domain=")
+			}
+		})
+	}
 }
 
 func TestForwardPrefix(t *testing.T) {
