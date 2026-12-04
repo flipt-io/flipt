@@ -166,6 +166,28 @@ func TestAuthenticationMethodJWTConfig_validate_ClaimsMapping(t *testing.T) {
 	}
 }
 
+func TestAuthenticationConfig_validate_EmptySessionDomain(t *testing.T) {
+	cfg := AuthenticationConfig{
+		Methods: AuthenticationMethodsConfig{
+			OIDC: AuthenticationMethod[AuthenticationMethodOIDCConfig]{Enabled: true},
+		},
+	}
+
+	require.NoError(t, cfg.validate())
+	assert.Empty(t, cfg.Session.Domain)
+}
+
+func TestAuthenticationConfig_validate_InvalidSessionDomain(t *testing.T) {
+	cfg := AuthenticationConfig{
+		Session: AuthenticationSessionConfig{Domain: "[::1"},
+		Methods: AuthenticationMethodsConfig{
+			OIDC: AuthenticationMethod[AuthenticationMethodOIDCConfig]{Enabled: true},
+		},
+	}
+
+	require.ErrorContains(t, cfg.validate(), "session_domain")
+}
+
 func TestAuthenticationConfig_validate_FrontChannelLogoutRequiresSecureSession(t *testing.T) {
 	tests := []struct {
 		name          string

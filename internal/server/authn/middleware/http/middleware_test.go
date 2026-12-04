@@ -52,6 +52,22 @@ func TestHandler(t *testing.T) {
 	}
 }
 
+func TestHandlerHostOnlyCookies(t *testing.T) {
+	middleware := NewHTTPMiddleware(config.AuthenticationSessionConfig{})
+	srv := middleware.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "http://www.your-domain.com/auth/v1/self/expire", nil)
+	w := httptest.NewRecorder()
+
+	srv.ServeHTTP(w, req)
+
+	setCookies := w.Header().Values("Set-Cookie")
+	require.Len(t, setCookies, 2)
+	for _, cookie := range setCookies {
+		assert.NotContains(t, cookie, "Domain=")
+	}
+}
+
 func TestErrorHandler(t *testing.T) {
 	for _, tt := range []struct {
 		name, method string

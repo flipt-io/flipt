@@ -118,23 +118,18 @@ func (c *AuthenticationConfig) SessionEnabled() bool {
 }
 
 func (c *AuthenticationConfig) validate() error {
-	// ensure that when a session compatible authentication method has been
-	// enabled that the session cookie domain has been configured with a non
-	// empty value.
 	if c.SessionEnabled() {
-		if c.Session.Domain == "" {
-			return errFieldRequired("authentication", "session_domain")
-		}
+		if c.Session.Domain != "" {
+			host, err := getHostname(c.Session.Domain)
+			if err != nil {
+				return errFieldWrap("authentication", "session_domain", err)
+			}
 
-		host, err := getHostname(c.Session.Domain)
-		if err != nil {
-			return errFieldWrap("authentication", "session_domain", err)
+			// strip scheme and port from domain
+			// domain cookies are not allowed to have a scheme or port
+			// https://github.com/golang/go/issues/28297
+			c.Session.Domain = host
 		}
-
-		// strip scheme and port from domain
-		// domain cookies are not allowed to have a scheme or port
-		// https://github.com/golang/go/issues/28297
-		c.Session.Domain = host
 
 		if err := c.Session.Storage.validate(); err != nil {
 			return errFieldWrap("authentication", "session_storage", err)
@@ -180,6 +175,7 @@ func getHostname(rawurl string) (string, error) {
 // establishing authentication via HTTP.
 type AuthenticationSessionConfig struct {
 	// Domain is the domain on which to register session cookies.
+	// If empty, session cookies are host-only.
 	Domain string `json:"domain,omitempty" mapstructure:"domain" yaml:"domain,omitempty"`
 	// Secure sets the secure property (i.e. HTTPS only) on both the state and token cookies.
 	Secure bool `json:"secure,omitempty" mapstructure:"secure" yaml:"secure,omitempty"`
