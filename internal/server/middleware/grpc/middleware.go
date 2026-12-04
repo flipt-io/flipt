@@ -18,6 +18,7 @@ import (
 	"go.flipt.io/flipt/internal/server/metrics"
 	flipt "go.flipt.io/flipt/rpc/flipt"
 	"go.flipt.io/flipt/rpc/flipt/evaluation"
+	rpcevaluationv2 "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -186,7 +187,7 @@ func EvaluationUnaryInterceptor() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		startTime := time.Now().UTC()
 
-		environmentKey, _ := cctx.FliptEnvironmentFromContext(ctx)
+		environmentKey, hasEnvironment := cctx.FliptEnvironmentFromContext(ctx)
 		namespaceKey, _ := cctx.FliptNamespaceFromContext(ctx)
 
 		switch r := req.(type) {
@@ -199,6 +200,16 @@ func EvaluationUnaryInterceptor() grpc.UnaryServerInterceptor {
 			for _, r := range r.GetRequests() {
 				r.SetEnvironmentKeyIfNotBlank(environmentKey)
 				r.SetNamespaceKeyIfNotBlank(namespaceKey)
+			}
+		case *rpcevaluationv2.EvaluationNamespaceSnapshotRequest:
+			// The legacy /internal/v1/evaluation/snapshot/namespace/{key} route
+			// carries no environment_key path parameter, so the environment only
+			// arrives in the X-Flipt-Environment header. Resolve it here, before
+			// authorization, so the policy is evaluated against the environment
+			// the handler serves instead of the default one. Without a header the
+			// request stays blank and both sides keep the default fallback.
+			if r.EnvironmentKey == "" && hasEnvironment {
+				r.EnvironmentKey = environmentKey
 			}
 		}
 
