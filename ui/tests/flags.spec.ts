@@ -67,11 +67,11 @@ test.describe('Flags', () => {
       await page.getByText('chrome', { exact: true }).click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .fill('chrome browser');
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
@@ -83,15 +83,30 @@ test.describe('Flags', () => {
       ).toBeVisible();
     });
 
+    await test.step('cancel variant description edit', async () => {
+      const editVariant = page.getByRole('button', {
+        name: 'Edit variant chrome',
+        exact: true
+      });
+      await editVariant.click();
+      const dialog = page.getByRole('dialog', { name: 'Edit Variant' });
+      await dialog.getByLabel('Description').fill('discarded edit');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        editVariant.getByText('chrome browser', { exact: true })
+      ).toBeVisible();
+    });
+
     await test.step('edit other variant description', async () => {
       await page.getByText('firefox', { exact: true }).click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .fill('firefox browser');
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
