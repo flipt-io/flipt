@@ -67,11 +67,11 @@ test.describe('Flags', () => {
       await page.getByText('chrome', { exact: true }).click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .fill('chrome browser');
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
@@ -102,11 +102,11 @@ test.describe('Flags', () => {
       await page.getByText('firefox', { exact: true }).click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .click();
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
-        .locator('#description')
+        .locator('#variant-description')
         .fill('firefox browser');
       await page
         .getByRole('dialog', { name: 'Edit Variant' })
