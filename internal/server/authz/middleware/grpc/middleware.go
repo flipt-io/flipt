@@ -9,10 +9,12 @@ import (
 	"go.flipt.io/flipt/internal/containers"
 	authmiddlewaregrpc "go.flipt.io/flipt/internal/server/authn/middleware/grpc"
 	"go.flipt.io/flipt/internal/server/authz"
+	servercommon "go.flipt.io/flipt/internal/server/common"
 	"go.flipt.io/flipt/rpc/flipt"
 	authrpc "go.flipt.io/flipt/rpc/flipt/auth"
 	"go.flipt.io/flipt/rpc/flipt/ofrep"
 	"go.flipt.io/flipt/rpc/v2/environments"
+	rpcevaluationv2 "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 )
@@ -87,12 +89,28 @@ func WithServerSkipsAuthorization(server any) containers.Option[InterceptorOptio
 var errUnauthorized = errors.ErrUnauthorizedf("permission denied")
 
 // authorizationRequest derives the action from the RPC method because create and
-// update RPCs share the same protobuf request messages.
-func authorizationRequest(fullMethod string, request flipt.Request) flipt.Request {
+// update RPCs share the same protobuf request messages, and the evaluation type
+// because snapshot RPCs return a namespace's rules or change notifications
+// rather than evaluation results.
+func authorizationRequest(ctx context.Context, fullMethod string, request flipt.Request) flipt.Request {
 	switch fullMethod {
 	case environments.EnvironmentsService_CreateNamespace_FullMethodName,
 		environments.EnvironmentsService_CreateResource_FullMethodName:
 		request.Action = flipt.ActionCreate
+	case rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespace_FullMethodName:
+		request.EvaluationType = flipt.EvaluationTypeSnapshot
+	case rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName:
+		// The OFREP event stream alias only sends change notifications, never
+		// the snapshot itself.
+		if servercommon.IsOFREPStreamRequest(ctx) {
+			request.EvaluationType = flipt.EvaluationTypeWatch
+		} else {
+			request.EvaluationType = flipt.EvaluationTypeSnapshot
+		}
+	}
+
+	if request.Action == flipt.ActionEvaluate && request.EvaluationType == "" {
+		request.EvaluationType = flipt.EvaluationTypeEvaluate
 	}
 
 	return request
@@ -184,18 +202,25 @@ func requestsFor(ctx context.Context, req any) ([]flipt.Request, bool) {
 		return requester.Request(), true
 	}
 
-	switch req.(type) {
-	case *ofrep.EvaluateFlagRequest, *ofrep.EvaluateBulkRequest:
-		env, _ := common.FliptEnvironmentFromContext(ctx)
-		ns, _ := common.FliptNamespaceFromContext(ctx)
-		return []flipt.Request{
-			flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
-				flipt.WithEnvironment(env),
-				flipt.WithNamespace(ns)),
-		}, true
+	// OFREP evaluates flags for the OpenFeature targeting key in the context.
+	var evaluation func(*flipt.Request)
+	switch r := req.(type) {
+	case *ofrep.EvaluateFlagRequest:
+		evaluation = flipt.WithEvaluation(r.GetKey(), r.GetContext()["targetingKey"], r.GetContext())
+	case *ofrep.EvaluateBulkRequest:
+		evaluation = flipt.WithEvaluation("", r.GetContext()["targetingKey"], r.GetContext())
+	default:
+		return nil, false
 	}
 
-	return nil, false
+	env, _ := common.FliptEnvironmentFromContext(ctx)
+	ns, _ := common.FliptNamespaceFromContext(ctx)
+	return []flipt.Request{
+		flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
+			flipt.WithEnvironment(env),
+			flipt.WithNamespace(ns),
+			evaluation),
+	}, true
 }
 
 func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Verifier, fullMethod string, req any) (context.Context, error) {
@@ -222,7 +247,7 @@ func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Ver
 	}
 
 	for _, request := range requests {
-		request = authorizationRequest(fullMethod, request)
+		request = authorizationRequest(ctx, fullMethod, request)
 
 		// Convert the request and authentication to plain Go values once so
 		// the policy engine can consume them without converting structs on

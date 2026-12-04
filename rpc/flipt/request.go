@@ -36,6 +36,21 @@ const (
 	ActionEvaluate Action = "evaluate"
 )
 
+// EvaluationType is the kind of evaluate request, so policies can tell them apart.
+type EvaluationType string
+
+const (
+	// EvaluationTypeEvaluate is for evaluating flags and returning the results.
+	EvaluationTypeEvaluate EvaluationType = "evaluate"
+	// EvaluationTypeSnapshot is for downloading a namespace's evaluation rules,
+	// as client-side SDKs do.
+	EvaluationTypeSnapshot EvaluationType = "snapshot"
+	// EvaluationTypeWatch is for subscribing to change notifications for a
+	// namespace's flags, as the OFREP event stream does. The notifications
+	// carry neither evaluation rules nor results.
+	EvaluationTypeWatch EvaluationType = "watch"
+)
+
 // Request represents an authorization request
 type Request struct {
 	// Scope represents the level at which the action is being performed
@@ -46,6 +61,18 @@ type Request struct {
 	Namespace *string `json:"namespace,omitempty"`
 	// Action is the action being performed
 	Action Action `json:"action,omitempty"`
+	// EvaluationType is the kind of evaluate request, set when Action is evaluate
+	EvaluationType EvaluationType `json:"evaluation_type,omitempty"`
+	// Evaluation is what a flag evaluation request asks Flipt to evaluate
+	Evaluation *Evaluation `json:"evaluation,omitempty"`
+}
+
+// Evaluation is what a flag evaluation request asks Flipt to evaluate.
+type Evaluation struct {
+	// FlagKey is empty for bulk requests, which evaluate several flags
+	FlagKey  string            `json:"flag_key"`
+	EntityID string            `json:"entity_id"`
+	Context  map[string]string `json:"context"`
 }
 
 // NewRequest creates a new Request with the given parameters
@@ -82,6 +109,12 @@ func WithNamespace(ns string) func(*Request) {
 		if ns != "" {
 			r.Namespace = &ns
 		}
+	}
+}
+
+func WithEvaluation(flagKey, entityID string, evaluationContext map[string]string) func(*Request) {
+	return func(r *Request) {
+		r.Evaluation = &Evaluation{FlagKey: flagKey, EntityID: entityID, Context: evaluationContext}
 	}
 }
 
