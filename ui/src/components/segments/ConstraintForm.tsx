@@ -340,10 +340,6 @@ const ConstraintForm = forwardRef((props: ConstraintFormProps, ref: any) => {
 
   return (
     <Formik
-      validateOnChange
-      validate={(values: IConstraint) => {
-        !isNew && handleSubmit(values);
-      }}
       initialValues={{
         id: constraint?.id || '',
         property: constraint?.property || '',
