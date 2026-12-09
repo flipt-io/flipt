@@ -34,21 +34,10 @@ const (
 	// ActionEvaluate is the action for evaluating flags. It is separate from
 	// read so policies can grant evaluation without granting management reads.
 	ActionEvaluate Action = "evaluate"
-)
-
-// EvaluationType is the kind of evaluate request, so policies can tell them apart.
-type EvaluationType string
-
-const (
-	// EvaluationTypeEvaluate is for evaluating flags and returning the results.
-	EvaluationTypeEvaluate EvaluationType = "evaluate"
-	// EvaluationTypeSnapshot is for downloading a namespace's evaluation rules,
-	// as client-side SDKs do.
-	EvaluationTypeSnapshot EvaluationType = "snapshot"
-	// EvaluationTypeWatch is for subscribing to change notifications for a
-	// namespace's flags, as the OFREP event stream does. The notifications
-	// carry neither evaluation rules nor results.
-	EvaluationTypeWatch EvaluationType = "watch"
+	// ActionSnapshot is the action for downloading a namespace's evaluation
+	// rules, as client-side SDKs do. It is separate from evaluate because
+	// the rules reveal how every entity would be evaluated.
+	ActionSnapshot Action = "snapshot"
 )
 
 // Request represents an authorization request
@@ -61,8 +50,6 @@ type Request struct {
 	Namespace *string `json:"namespace,omitempty"`
 	// Action is the action being performed
 	Action Action `json:"action,omitempty"`
-	// EvaluationType is the kind of evaluate request, set when Action is evaluate
-	EvaluationType EvaluationType `json:"evaluation_type,omitempty"`
 	// Evaluation is what a flag evaluation request asks Flipt to evaluate
 	Evaluation *Evaluation `json:"evaluation,omitempty"`
 }

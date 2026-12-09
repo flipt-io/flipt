@@ -98,28 +98,19 @@ func WithEvaluationContextFields(fields []string) containers.Option[InterceptorO
 var errUnauthorized = errors.ErrUnauthorizedf("permission denied")
 
 // authorizationRequest derives the action from the RPC method because create and
-// update RPCs share the same protobuf request messages, and the evaluation type
-// because snapshot RPCs return a namespace's rules or change notifications
-// rather than evaluation results.
+// update RPCs share the same protobuf request messages, and the OFREP event
+// stream shares the snapshot stream's request message.
 func authorizationRequest(ctx context.Context, fullMethod string, request flipt.Request) flipt.Request {
 	switch fullMethod {
 	case environments.EnvironmentsService_CreateNamespace_FullMethodName,
 		environments.EnvironmentsService_CreateResource_FullMethodName:
 		request.Action = flipt.ActionCreate
-	case rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespace_FullMethodName:
-		request.EvaluationType = flipt.EvaluationTypeSnapshot
 	case rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName:
 		// The OFREP event stream alias only sends change notifications, never
-		// the snapshot itself.
+		// the snapshot itself, so it is authorized like OFREP evaluations.
 		if servercommon.IsOFREPStreamRequest(ctx) {
-			request.EvaluationType = flipt.EvaluationTypeWatch
-		} else {
-			request.EvaluationType = flipt.EvaluationTypeSnapshot
+			request.Action = flipt.ActionEvaluate
 		}
-	}
-
-	if request.Action == flipt.ActionEvaluate && request.EvaluationType == "" {
-		request.EvaluationType = flipt.EvaluationTypeEvaluate
 	}
 
 	return request
