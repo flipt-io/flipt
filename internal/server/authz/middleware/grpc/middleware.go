@@ -227,7 +227,12 @@ func requestsFor(ctx context.Context, req any) ([]flipt.Request, bool) {
 
 // selectFields returns the fields of m named in fields.
 func selectFields(m map[string]string, fields []string) map[string]string {
-	selected := make(map[string]string, len(fields))
+	n := min(len(fields), len(m))
+	if n == 0 {
+		return map[string]string{}
+	}
+
+	selected := make(map[string]string, n)
 	for _, field := range fields {
 		if v, ok := m[field]; ok {
 			selected[field] = v

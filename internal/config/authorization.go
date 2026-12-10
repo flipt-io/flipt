@@ -32,7 +32,8 @@ type AuthorizationExcludeConfig struct {
 	// Evaluation refers to the section of the API with the prefix /evaluation/v1
 	// as well as the client snapshot/streaming API (/client/v2).
 	Evaluation bool `json:"evaluation,omitempty" mapstructure:"evaluation" yaml:"evaluation,omitempty"`
-	// OFREP refers to the section of the API with the prefix /ofrep.
+	// OFREP refers to the section of the API with the prefix /ofrep, including
+	// the OFREP event stream (/ofrep/v1/_stream).
 	OFREP bool `json:"ofrep,omitempty" mapstructure:"ofrep" yaml:"ofrep,omitempty"`
 }
 
