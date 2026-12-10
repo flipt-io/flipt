@@ -9,10 +9,12 @@ import (
 	"go.flipt.io/flipt/internal/containers"
 	authmiddlewaregrpc "go.flipt.io/flipt/internal/server/authn/middleware/grpc"
 	"go.flipt.io/flipt/internal/server/authz"
+	servercommon "go.flipt.io/flipt/internal/server/common"
 	"go.flipt.io/flipt/rpc/flipt"
 	authrpc "go.flipt.io/flipt/rpc/flipt/auth"
 	"go.flipt.io/flipt/rpc/flipt/ofrep"
 	"go.flipt.io/flipt/rpc/v2/environments"
+	rpcevaluationv2 "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 )
@@ -24,7 +26,8 @@ type SkipsAuthorizationServer interface {
 
 // InterceptorOptions configure the basic AuthzUnaryInterceptors
 type InterceptorOptions struct {
-	skippedServers []any
+	skippedServers          []any
+	evaluationContextFields []string
 }
 
 // methods which should always skip authorization
@@ -84,15 +87,30 @@ func WithServerSkipsAuthorization(server any) containers.Option[InterceptorOptio
 	}
 }
 
+// WithEvaluationContextFields sets the evaluation context fields passed to the
+// policy. Other fields are left out of the policy input.
+func WithEvaluationContextFields(fields []string) containers.Option[InterceptorOptions] {
+	return func(o *InterceptorOptions) {
+		o.evaluationContextFields = fields
+	}
+}
+
 var errUnauthorized = errors.ErrUnauthorizedf("permission denied")
 
 // authorizationRequest derives the action from the RPC method because create and
-// update RPCs share the same protobuf request messages.
-func authorizationRequest(fullMethod string, request flipt.Request) flipt.Request {
+// update RPCs share the same protobuf request messages, and the OFREP event
+// stream shares the snapshot stream's request message.
+func authorizationRequest(ctx context.Context, fullMethod string, request flipt.Request) flipt.Request {
 	switch fullMethod {
 	case environments.EnvironmentsService_CreateNamespace_FullMethodName,
 		environments.EnvironmentsService_CreateResource_FullMethodName:
 		request.Action = flipt.ActionCreate
+	case rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName:
+		// The OFREP event stream alias only sends change notifications, never
+		// the snapshot itself, so it is authorized like OFREP evaluations.
+		if servercommon.IsOFREPStreamRequest(ctx) {
+			request.Action = flipt.ActionEvaluate
+		}
 	}
 
 	return request
@@ -109,7 +127,7 @@ func AuthorizationRequiredInterceptor(logger *zap.Logger, policyVerifier authz.V
 			return handler(ctx, req)
 		}
 
-		ctx, err := authorize(ctx, logger, policyVerifier, info.FullMethod, req)
+		ctx, err := authorize(ctx, logger, policyVerifier, opts.evaluationContextFields, info.FullMethod, req)
 		if err != nil {
 			return ctx, err
 		}
@@ -132,10 +150,11 @@ func AuthorizationRequiredStreamInterceptor(logger *zap.Logger, policyVerifier a
 		}
 
 		return handler(srv, &authorizeStream{
-			ServerStream:   stream,
-			logger:         logger,
-			policyVerifier: policyVerifier,
-			fullMethod:     info.FullMethod,
+			ServerStream:            stream,
+			logger:                  logger,
+			policyVerifier:          policyVerifier,
+			evaluationContextFields: opts.evaluationContextFields,
+			fullMethod:              info.FullMethod,
 		})
 	}
 }
@@ -143,11 +162,12 @@ func AuthorizationRequiredStreamInterceptor(logger *zap.Logger, policyVerifier a
 // authorizeStream authorizes the first message received on a server stream.
 type authorizeStream struct {
 	grpc.ServerStream
-	logger         *zap.Logger
-	policyVerifier authz.Verifier
-	fullMethod     string
-	ctx            context.Context
-	authorized     bool
+	logger                  *zap.Logger
+	policyVerifier          authz.Verifier
+	evaluationContextFields []string
+	fullMethod              string
+	ctx                     context.Context
+	authorized              bool
 }
 
 func (s *authorizeStream) RecvMsg(m any) error {
@@ -159,7 +179,7 @@ func (s *authorizeStream) RecvMsg(m any) error {
 		return nil
 	}
 
-	ctx, err := authorize(s.ServerStream.Context(), s.logger, s.policyVerifier, s.fullMethod, m)
+	ctx, err := authorize(s.ServerStream.Context(), s.logger, s.policyVerifier, s.evaluationContextFields, s.fullMethod, m)
 	if err != nil {
 		return err
 	}
@@ -184,21 +204,44 @@ func requestsFor(ctx context.Context, req any) ([]flipt.Request, bool) {
 		return requester.Request(), true
 	}
 
-	switch req.(type) {
-	case *ofrep.EvaluateFlagRequest, *ofrep.EvaluateBulkRequest:
-		env, _ := common.FliptEnvironmentFromContext(ctx)
-		ns, _ := common.FliptNamespaceFromContext(ctx)
-		return []flipt.Request{
-			flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
-				flipt.WithEnvironment(env),
-				flipt.WithNamespace(ns)),
-		}, true
+	// OFREP evaluates flags for the OpenFeature targeting key in the context.
+	var evaluation func(*flipt.Request)
+	switch r := req.(type) {
+	case *ofrep.EvaluateFlagRequest:
+		evaluation = flipt.WithEvaluation(r.GetKey(), r.GetContext()["targetingKey"], r.GetContext())
+	case *ofrep.EvaluateBulkRequest:
+		evaluation = flipt.WithEvaluation("", r.GetContext()["targetingKey"], r.GetContext())
+	default:
+		return nil, false
 	}
 
-	return nil, false
+	env, _ := common.FliptEnvironmentFromContext(ctx)
+	ns, _ := common.FliptNamespaceFromContext(ctx)
+	return []flipt.Request{
+		flipt.NewRequest(flipt.ScopeNamespace, flipt.ActionEvaluate,
+			flipt.WithEnvironment(env),
+			flipt.WithNamespace(ns),
+			evaluation),
+	}, true
 }
 
-func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Verifier, fullMethod string, req any) (context.Context, error) {
+// selectFields returns the fields of m named in fields.
+func selectFields(m map[string]string, fields []string) map[string]string {
+	n := min(len(fields), len(m))
+	if n == 0 {
+		return map[string]string{}
+	}
+
+	selected := make(map[string]string, n)
+	for _, field := range fields {
+		if v, ok := m[field]; ok {
+			selected[field] = v
+		}
+	}
+	return selected
+}
+
+func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Verifier, evaluationContextFields []string, fullMethod string, req any) (context.Context, error) {
 	ctx = authz.ContextWithAuthorizationRequired(ctx)
 
 	requests, ok := requestsFor(ctx, req)
@@ -222,7 +265,12 @@ func authorize(ctx context.Context, logger *zap.Logger, policyVerifier authz.Ver
 	}
 
 	for _, request := range requests {
-		request = authorizationRequest(fullMethod, request)
+		request = authorizationRequest(ctx, fullMethod, request)
+		if request.Evaluation != nil {
+			evaluation := *request.Evaluation
+			evaluation.Context = selectFields(evaluation.Context, evaluationContextFields)
+			request.Evaluation = &evaluation
+		}
 
 		// Convert the request and authentication to plain Go values once so
 		// the policy engine can consume them without converting structs on

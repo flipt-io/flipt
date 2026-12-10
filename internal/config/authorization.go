@@ -15,10 +15,11 @@ var (
 type AuthorizationConfig struct {
 	// Required designates whether authorization credentials are validated.
 	// If required == true, then authorization is required for all API endpoints.
-	Required bool                       `json:"required,omitempty" mapstructure:"required" yaml:"required,omitempty"`
-	Backend  AuthorizationBackend       `json:"backend,omitempty" mapstructure:"backend" yaml:"backend,omitempty"`
-	Local    *AuthorizationLocalConfig  `json:"local,omitempty" mapstructure:"local,omitempty" yaml:"local,omitempty"`
-	Exclude  AuthorizationExcludeConfig `json:"exclude,omitempty" mapstructure:"exclude" yaml:"exclude,omitempty"`
+	Required                bool                       `json:"required,omitempty" mapstructure:"required" yaml:"required,omitempty"`
+	Backend                 AuthorizationBackend       `json:"backend,omitempty" mapstructure:"backend" yaml:"backend,omitempty"`
+	Local                   *AuthorizationLocalConfig  `json:"local,omitempty" mapstructure:"local,omitempty" yaml:"local,omitempty"`
+	Exclude                 AuthorizationExcludeConfig `json:"exclude,omitempty" mapstructure:"exclude" yaml:"exclude,omitempty"`
+	EvaluationContextFields []string                   `json:"evaluationContextFields,omitempty" mapstructure:"evaluation_context_fields" yaml:"evaluation_context_fields,omitempty"`
 }
 
 // AuthorizationExcludeConfig configures which evaluation sections of the API
@@ -31,7 +32,8 @@ type AuthorizationExcludeConfig struct {
 	// Evaluation refers to the section of the API with the prefix /evaluation/v1
 	// as well as the client snapshot/streaming API (/client/v2).
 	Evaluation bool `json:"evaluation,omitempty" mapstructure:"evaluation" yaml:"evaluation,omitempty"`
-	// OFREP refers to the section of the API with the prefix /ofrep.
+	// OFREP refers to the section of the API with the prefix /ofrep, including
+	// the OFREP event stream (/ofrep/v1/_stream).
 	OFREP bool `json:"ofrep,omitempty" mapstructure:"ofrep" yaml:"ofrep,omitempty"`
 }
 

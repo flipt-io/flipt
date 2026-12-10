@@ -15,7 +15,6 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/peer"
 )
 
 // getCurrentEnvironment retrieves the environment by key. See evaluation.ResolveEnvironment for the fallback rules.
@@ -34,6 +33,9 @@ type Server struct {
 	skipOFREPAuthn bool
 	// authzEnabled opts into authorization for snapshot endpoints.
 	authzEnabled bool
+	// ofrepAuthzEnabled opts into authorization for the OFREP event stream,
+	// which this server serves through the /ofrep/v1/_stream alias.
+	ofrepAuthzEnabled bool
 }
 
 type Option func(*Server)
@@ -48,6 +50,14 @@ func WithSkipOFREPAuthn(skip bool) Option {
 func WithAuthorizationEnabled(enabled bool) Option {
 	return func(s *Server) {
 		s.authzEnabled = enabled
+	}
+}
+
+// WithOFREPStreamAuthorizationEnabled opts into authorization for the OFREP
+// event stream alias (/ofrep/v1/_stream) served by this server.
+func WithOFREPStreamAuthorizationEnabled(enabled bool) Option {
+	return func(s *Server) {
+		s.ofrepAuthzEnabled = enabled
 	}
 }
 
@@ -194,6 +204,13 @@ func (s *Server) EvaluationSnapshotNamespaceStream(r *rpcevaluation.EvaluationNa
 }
 
 func (s *Server) SkipsAuthorization(ctx context.Context) bool {
+	// The OFREP event stream is served by this server but is part of the
+	// OFREP API, so it follows authorization.exclude.ofrep rather than
+	// authorization.exclude.evaluation.
+	if common.IsOFREPStreamRequest(ctx) {
+		return !s.ofrepAuthzEnabled
+	}
+
 	return !s.authzEnabled
 }
 
@@ -202,19 +219,5 @@ func (s *Server) SkipsAuthentication(ctx context.Context) bool {
 		return false
 	}
 
-	md, ok := metadata.FromIncomingContext(ctx)
-	if !ok {
-		return false
-	}
-
-	if vals := md.Get(common.HeaderFliptOFREPStream); len(vals) == 0 || vals[0] != "true" {
-		return false
-	}
-
-	p, ok := peer.FromContext(ctx)
-	if !ok || p.Addr.Network() != "inproc" {
-		return false
-	}
-
-	return true
+	return common.IsOFREPStreamRequest(ctx)
 }
