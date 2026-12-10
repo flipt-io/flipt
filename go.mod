@@ -19,9 +19,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.51.3
 	github.com/blang/semver/v4 v4.0.0
 	github.com/cespare/xxhash/v2 v2.3.0
-	github.com/charmbracelet/bubbletea v1.3.10
+	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/huh v0.8.0
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/docker/go-connections v0.8.2
 	github.com/fatih/color v1.19.0
