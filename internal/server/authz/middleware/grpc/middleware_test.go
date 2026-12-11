@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,6 +25,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -147,6 +149,100 @@ func TestAuthorizationActionForCreateAndUpdateMethods(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, authz.RequestInput(tt.want), policyVerifier.input["request"])
+		})
+	}
+}
+
+type inprocAddr struct{}
+
+func (inprocAddr) Network() string { return "inproc" }
+func (inprocAddr) String() string  { return "0" }
+
+func TestAuthorizationActionForSnapshotMethods(t *testing.T) {
+	ofrepStreamMarker := func(ctx context.Context) context.Context {
+		return metadata.NewIncomingContext(ctx, metadata.Pairs(servercommon.HeaderFliptOFREPStream, "true"))
+	}
+	inprocPeer := func(ctx context.Context) context.Context {
+		return peer.NewContext(ctx, &peer.Peer{Addr: inprocAddr{}})
+	}
+	tcpPeer := func(ctx context.Context) context.Context {
+		return peer.NewContext(ctx, &peer.Peer{Addr: &net.TCPAddr{IP: net.IPv4(1, 2, 3, 4), Port: 9000}})
+	}
+
+	tests := []struct {
+		name       string
+		fullMethod string
+		ctx        func(context.Context) context.Context
+		req        flipt.Requester
+		want       flipt.Action
+	}{
+		{
+			name:       "snapshot",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespace_FullMethodName,
+			ctx:        func(ctx context.Context) context.Context { return ctx },
+			req:        &rpcevaluationv2.EvaluationNamespaceSnapshotRequest{EnvironmentKey: "production", Key: "team-a"},
+			want:       flipt.ActionSnapshot,
+		},
+		{
+			name:       "snapshot stream",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName,
+			ctx:        func(ctx context.Context) context.Context { return ctx },
+			req:        &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{EnvironmentKey: "production", Key: "team-a"},
+			want:       flipt.ActionSnapshot,
+		},
+		{
+			name:       "ofrep event stream from the gateway",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName,
+			ctx:        func(ctx context.Context) context.Context { return inprocPeer(ofrepStreamMarker(ctx)) },
+			req:        &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{EnvironmentKey: "production", Key: "team-a"},
+			want:       flipt.ActionEvaluate,
+		},
+		{
+			name:       "ofrep event stream marker from a remote peer",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName,
+			ctx:        func(ctx context.Context) context.Context { return tcpPeer(ofrepStreamMarker(ctx)) },
+			req:        &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{EnvironmentKey: "production", Key: "team-a"},
+			want:       flipt.ActionSnapshot,
+		},
+		{
+			name:       "stream from the gateway without the ofrep marker",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName,
+			ctx:        inprocPeer,
+			req:        &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{EnvironmentKey: "production", Key: "team-a"},
+			want:       flipt.ActionSnapshot,
+		},
+		{
+			name:       "stream from the gateway with an authorization header and no ofrep stream marker",
+			fullMethod: rpcevaluationv2.ClientEvaluationService_EvaluationSnapshotNamespaceStream_FullMethodName,
+			ctx: func(ctx context.Context) context.Context {
+				return inprocPeer(metadata.NewIncomingContext(ctx, metadata.Pairs("authorization", "Bearer token")))
+			},
+			req:  &rpcevaluationv2.EvaluationNamespaceSnapshotStreamRequest{EnvironmentKey: "production", Key: "team-a"},
+			want: flipt.ActionSnapshot,
+		},
+		{
+			name:       "boolean evaluation",
+			fullMethod: rpcevaluation.EvaluationService_Boolean_FullMethodName,
+			ctx:        func(ctx context.Context) context.Context { return ctx },
+			req:        &rpcevaluation.EvaluationRequest{EnvironmentKey: "production", NamespaceKey: "team-a"},
+			want:       flipt.ActionEvaluate,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			policyVerifier := &mockPolicyVerifier{isAllowed: true}
+			ctx := tt.ctx(authmiddlewaregrpc.ContextWithAuthentication(t.Context(), adminAuth))
+			info := &grpc.UnaryServerInfo{Server: &mockServer{}, FullMethod: tt.fullMethod}
+
+			_, err := AuthorizationRequiredInterceptor(zap.NewNop(), policyVerifier)(ctx, tt.req, info, func(context.Context, any) (any, error) {
+				return nil, nil
+			})
+
+			require.NoError(t, err)
+
+			request := policyVerifier.input["request"].(map[string]any)
+			assert.Equal(t, string(tt.want), request["action"])
 		})
 	}
 }
@@ -454,6 +550,9 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 			req: &rpcevaluation.EvaluationRequest{
 				EnvironmentKey: "production",
 				NamespaceKey:   "team-a",
+				FlagKey:        "flag",
+				EntityId:       "entity",
+				Context:        map[string]string{"key": "foo", "other": "x"},
 			},
 			want: []map[string]any{
 				{
@@ -461,6 +560,11 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 					"environment": "production",
 					"namespace":   "team-a",
 					"action":      "evaluate",
+					"evaluation": map[string]any{
+						"flag_key":  "flag",
+						"entity_id": "entity",
+						"context":   map[string]string{"key": "foo"},
+					},
 				},
 			},
 		},
@@ -469,8 +573,8 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 			ctx:  func(ctx context.Context) context.Context { return ctx },
 			req: &rpcevaluation.BatchEvaluationRequest{
 				Requests: []*rpcevaluation.EvaluationRequest{
-					{EnvironmentKey: "production", NamespaceKey: "team-a"},
-					{EnvironmentKey: "production", NamespaceKey: "team-b"},
+					{EnvironmentKey: "production", NamespaceKey: "team-a", FlagKey: "flag-a", EntityId: "entity-a", Context: map[string]string{"key": "foo", "other": "x"}},
+					{EnvironmentKey: "production", NamespaceKey: "team-b", FlagKey: "flag-b", EntityId: "entity-b", Context: map[string]string{"key": "bar", "other": "x"}},
 				},
 			},
 			want: []map[string]any{
@@ -479,12 +583,22 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 					"environment": "production",
 					"namespace":   "team-a",
 					"action":      "evaluate",
+					"evaluation": map[string]any{
+						"flag_key":  "flag-a",
+						"entity_id": "entity-a",
+						"context":   map[string]string{"key": "foo"},
+					},
 				},
 				{
 					"scope":       "namespace",
 					"environment": "production",
 					"namespace":   "team-b",
 					"action":      "evaluate",
+					"evaluation": map[string]any{
+						"flag_key":  "flag-b",
+						"entity_id": "entity-b",
+						"context":   map[string]string{"key": "bar"},
+					},
 				},
 			},
 		},
@@ -500,7 +614,7 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 					"scope":       "namespace",
 					"environment": "production",
 					"namespace":   "team-a",
-					"action":      "evaluate",
+					"action":      "snapshot",
 				},
 			},
 		},
@@ -516,7 +630,7 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 					"scope":       "namespace",
 					"environment": "production",
 					"namespace":   "team-a",
-					"action":      "evaluate",
+					"action":      "snapshot",
 				},
 			},
 		},
@@ -526,26 +640,36 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 				ctx = cctx.WithFliptEnvironment(ctx, "production")
 				return cctx.WithFliptNamespace(ctx, "team-a")
 			},
-			req: &ofrep.EvaluateFlagRequest{Key: "flag"},
+			req: &ofrep.EvaluateFlagRequest{Key: "flag", Context: map[string]string{"targetingKey": "entity", "key": "foo"}},
 			want: []map[string]any{
 				{
 					"scope":       "namespace",
 					"environment": "production",
 					"namespace":   "team-a",
 					"action":      "evaluate",
+					"evaluation": map[string]any{
+						"flag_key":  "flag",
+						"entity_id": "entity",
+						"context":   map[string]string{"key": "foo"},
+					},
 				},
 			},
 		},
 		{
 			name: "ofrep bulk request defaults",
 			ctx:  func(ctx context.Context) context.Context { return ctx },
-			req:  &ofrep.EvaluateBulkRequest{},
+			req:  &ofrep.EvaluateBulkRequest{Context: map[string]string{"targetingKey": "entity", "key": "foo"}},
 			want: []map[string]any{
 				{
 					"scope":       "namespace",
 					"environment": "default",
 					"namespace":   "default",
 					"action":      "evaluate",
+					"evaluation": map[string]any{
+						"flag_key":  "",
+						"entity_id": "entity",
+						"context":   map[string]string{"key": "foo"},
+					},
 				},
 			},
 		},
@@ -561,7 +685,7 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 			info := &grpc.UnaryServerInfo{Server: &mockServer{}, FullMethod: "/test.Service/Method"}
 
 			called := false
-			_, err := AuthorizationRequiredInterceptor(zap.NewNop(), recording)(ctx, tt.req, info, func(ctx context.Context, _ any) (any, error) {
+			_, err := AuthorizationRequiredInterceptor(zap.NewNop(), recording, WithEvaluationContextFields([]string{"key"}))(ctx, tt.req, info, func(ctx context.Context, _ any) (any, error) {
 				called = true
 				require.True(t, authz.IsAuthorizationRequired(ctx))
 				return nil, nil
@@ -572,6 +696,73 @@ func TestAuthorizationRequiredInterceptor_EvaluationRequests(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestAuthorizationRequiredInterceptor_EvaluationContextFieldsNotConfigured(t *testing.T) {
+	var got []map[string]any
+	recording := &recordingVerifier{allow: true, requests: &got}
+	ctx := authmiddlewaregrpc.ContextWithAuthentication(t.Context(), adminAuth)
+	info := &grpc.UnaryServerInfo{Server: &mockServer{}, FullMethod: rpcevaluation.EvaluationService_Boolean_FullMethodName}
+	req := &rpcevaluation.EvaluationRequest{
+		EnvironmentKey: "production",
+		NamespaceKey:   "team-a",
+		FlagKey:        "flag",
+		EntityId:       "entity",
+		Context:        map[string]string{"key": "foo"},
+	}
+
+	_, err := AuthorizationRequiredInterceptor(zap.NewNop(), recording)(ctx, req, info, func(context.Context, any) (any, error) {
+		return nil, nil
+	})
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, map[string]any{
+		"flag_key":  "flag",
+		"entity_id": "entity",
+		"context":   map[string]string{},
+	}, got[0]["evaluation"])
+}
+
+func TestAuthorizationRequiredInterceptor_DeniesBatchOnAnyEvaluation(t *testing.T) {
+	// only the second item's context differs, so the whole batch must be denied
+	verifier := &contextVerifier{allowedValue: "foo"}
+	ctx := authmiddlewaregrpc.ContextWithAuthentication(t.Context(), adminAuth)
+	info := &grpc.UnaryServerInfo{Server: &mockServer{}, FullMethod: rpcevaluation.EvaluationService_Batch_FullMethodName}
+	req := &rpcevaluation.BatchEvaluationRequest{
+		Requests: []*rpcevaluation.EvaluationRequest{
+			{EnvironmentKey: "production", NamespaceKey: "default", FlagKey: "flag", Context: map[string]string{"key": "foo"}},
+			{EnvironmentKey: "production", NamespaceKey: "default", FlagKey: "flag", Context: map[string]string{"key": "bar"}},
+		},
+	}
+
+	called := false
+	_, err := AuthorizationRequiredInterceptor(zap.NewNop(), verifier, WithEvaluationContextFields([]string{"key"}))(ctx, req, info, func(context.Context, any) (any, error) {
+		called = true
+		return nil, nil
+	})
+
+	require.Error(t, err)
+	assert.False(t, called)
+	assert.Equal(t, 2, verifier.calls)
+}
+
+// contextVerifier allows evaluations whose context key is allowedValue.
+type contextVerifier struct {
+	mockPolicyVerifier
+	allowedValue string
+	calls        int
+}
+
+func (v *contextVerifier) IsAllowed(_ context.Context, input map[string]any) (bool, error) {
+	v.calls++
+	evaluation, ok := input["request"].(map[string]any)["evaluation"].(map[string]any)
+	if !ok {
+		return false, nil
+	}
+
+	evaluationContext, _ := evaluation["context"].(map[string]string)
+	return evaluationContext["key"] == v.allowedValue, nil
 }
 
 type recordingVerifier struct {
@@ -643,7 +834,7 @@ func TestAuthorizationRequiredStreamInterceptor(t *testing.T) {
 			"scope":       "namespace",
 			"environment": "production",
 			"namespace":   "team-a",
-			"action":      "evaluate",
+			"action":      "snapshot",
 		}, verifier.input["request"])
 	})
 

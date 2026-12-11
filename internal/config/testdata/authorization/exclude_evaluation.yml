@@ -13,3 +13,5 @@ authorization:
   exclude:
     evaluation: false
     ofrep: false
+  evaluation_context_fields:
+    - organization

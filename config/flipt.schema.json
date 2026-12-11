@@ -756,6 +756,15 @@
             }
           }
         },
+        "evaluation_context_fields": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
         "local": {
           "type": [
             "object",

@@ -34,6 +34,10 @@ const (
 	// ActionEvaluate is the action for evaluating flags. It is separate from
 	// read so policies can grant evaluation without granting management reads.
 	ActionEvaluate Action = "evaluate"
+	// ActionSnapshot is the action for downloading a namespace's evaluation
+	// rules, as client-side SDKs do. It is separate from evaluate because
+	// the rules reveal how every entity would be evaluated.
+	ActionSnapshot Action = "snapshot"
 )
 
 // Request represents an authorization request
@@ -46,6 +50,19 @@ type Request struct {
 	Namespace *string `json:"namespace,omitempty"`
 	// Action is the action being performed
 	Action Action `json:"action,omitempty"`
+	// Evaluation is what a flag evaluation request asks Flipt to evaluate
+	Evaluation *Evaluation `json:"evaluation,omitempty"`
+}
+
+// Evaluation is what a flag evaluation request asks Flipt to evaluate.
+type Evaluation struct {
+	// FlagKey is empty for bulk requests, which evaluate several flags
+	FlagKey  string `json:"flag_key"`
+	EntityID string `json:"entity_id"`
+	// Context holds the request's evaluation context. The authorization
+	// middleware keeps only the fields configured in
+	// authorization.evaluation_context_fields.
+	Context map[string]string `json:"context"`
 }
 
 // NewRequest creates a new Request with the given parameters
@@ -82,6 +99,12 @@ func WithNamespace(ns string) func(*Request) {
 		if ns != "" {
 			r.Namespace = &ns
 		}
+	}
+}
+
+func WithEvaluation(flagKey, entityID string, evaluationContext map[string]string) func(*Request) {
+	return func(r *Request) {
+		r.Evaluation = &Evaluation{FlagKey: flagKey, EntityID: entityID, Context: evaluationContext}
 	}
 }
 
