@@ -2,7 +2,7 @@ module go.flipt.io/flipt/sdk/go
 
 go 1.26.0
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 require (
 	go.flipt.io/flipt/rpc/flipt v1.54.0
@@ -17,9 +17,9 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0 // indirect
 	go.flipt.io/flipt/errors v1.45.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
 
 replace (
