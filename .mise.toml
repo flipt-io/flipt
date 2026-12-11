@@ -3,7 +3,7 @@ go = "1.27"
 node = "24"
 golangci-lint = { version = "2.15.0", lazy = true }
 buf = { version = "1.72.0", lazy = true }
-dagger = { version = "0.21.9", lazy = true }
+dagger = { version = "0.21.12", lazy = true }
 
 [tasks.bootstrap]
 description = "Install required development tools"
