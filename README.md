@@ -155,6 +155,9 @@ curl -fsSL https://get.flipt.io/install | sh
     <a href="https://app.koyeb.com/deploy?type=docker&image=docker.flipt.io/flipt/flipt&ports=8080;http;/&name=flipt-demo" alt="Deploy to Koyeb">
       <img width="150" alt="Deploy to Koyeb" src="https://www.koyeb.com/static/images/deploy/button.svg" />
     </a>
+    <a href="https://appdonia.com/self-host/flipt" alt="Deploy on Appdonia">
+      <img width="200" alt="Deploy on Appdonia" src="https://appdonia.com/images/badges/deploy-on-appdonia.svg" />
+    </a>
 </div>
 
 ### Homebrew :beer:
