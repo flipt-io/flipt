@@ -190,6 +190,36 @@ func TestConstraint_UnmarshalYAML(t *testing.T) {
 				Value:    `[1.5,2.5]`,
 			},
 		},
+		{
+			name:  "unquoted date is kept as written",
+			input: "type: DATETIME_COMPARISON_TYPE\nproperty: signup\noperator: gte\nvalue: 2024-01-01\n",
+			want: Constraint{
+				Type:     "DATETIME_COMPARISON_TYPE",
+				Property: "signup",
+				Operator: "gte",
+				Value:    "2024-01-01",
+			},
+		},
+		{
+			name:  "unquoted datetime is kept as written",
+			input: "type: DATETIME_COMPARISON_TYPE\nproperty: signup\noperator: lt\nvalue: 2024-01-01T10:00:00+02:00\n",
+			want: Constraint{
+				Type:     "DATETIME_COMPARISON_TYPE",
+				Property: "signup",
+				Operator: "lt",
+				Value:    "2024-01-01T10:00:00+02:00",
+			},
+		},
+		{
+			name:  "YAML list of unquoted dates",
+			input: "type: STRING_COMPARISON_TYPE\nproperty: release\noperator: isoneof\nvalue:\n  - 2024-01-01\n  - 2024-02-01\n",
+			want: Constraint{
+				Type:     "STRING_COMPARISON_TYPE",
+				Property: "release",
+				Operator: "isoneof",
+				Value:    `["2024-01-01","2024-02-01"]`,
+			},
+		},
 	}
 
 	for _, tt := range tests {
