@@ -192,6 +192,95 @@ test.describe('Flags', () => {
     await expect(page.getByText('firefox', { exact: true })).toBeVisible();
   });
 
+  test('can copy flag with referenced segments to new namespace', async ({
+    page
+  }) => {
+    test.setTimeout(60_000);
+
+    // create a segment in the current namespace
+    await page.getByRole('link', { name: 'Segments' }).click();
+    await page.getByRole('button', { name: 'New Segment' }).click();
+    await page.getByLabel('Name').fill('Copy Referenced Segment');
+    await page.getByLabel('Description').click();
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByText('Successfully created segment')).toBeVisible();
+
+    // add a rule referencing that segment to test-flag
+    await page.reload();
+    await page.getByRole('link', { name: 'Flags' }).click();
+    await page.getByRole('link', { name: 'test-flag' }).click();
+    await page.getByRole('link', { name: 'Rules' }).click();
+    await page.getByRole('button', { name: 'New Rule' }).click();
+    await page
+      .getByRole('dialog', { name: 'New Rule' })
+      .getByTestId('segmentKey-0-select-button')
+      .click();
+    await page.getByRole('option', { name: 'Copy Referenced Segment' }).click();
+    await page.getByLabel('Single Variant').check();
+    await page
+      .getByRole('dialog', { name: 'New Rule' })
+      .getByTestId('variant-select-button')
+      .click();
+    await page.getByRole('option', { name: 'chrome' }).click();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Update' }).click();
+    await expect(page.getByText('Successfully updated flag')).toBeVisible();
+
+    // create the destination namespace
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Namespaces' }).click();
+    await page.getByRole('button', { name: 'New Namespace' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('copy flag segments');
+    await page.getByLabel('Description').fill('Copy Namespace');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(
+      page.getByText('Successfully created namespace')
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Flags' }).click();
+    await page.getByRole('link', { name: 'test-flag' }).click();
+
+    // perform copy to new namespace with referenced segments checked
+    await page.getByRole('button', { name: 'Actions' }).click();
+    const copyAction = page.getByRole('menuitem', {
+      name: 'Copy to Environment / Namespace'
+    });
+    await expect(copyAction).toBeEnabled({ timeout: 30000 });
+    await copyAction.click();
+    const namespaceSelect = page.getByRole('combobox', {
+      name: 'Namespace'
+    });
+    await expect(namespaceSelect).toBeEnabled({ timeout: 30000 });
+    await namespaceSelect.click();
+    await page
+      .getByRole('option', { name: 'copy flag segments', exact: true })
+      .click();
+    await page.getByLabel(/Also copy referenced segments/).check();
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.getByText('Successfully copied flag')).toBeVisible();
+
+    // switch to new namespace
+    await page.getByRole('link', { name: 'Flags', exact: true }).click();
+    await page
+      .getByTestId('environment-namespace-switcher')
+      .getByRole('button')
+      .click();
+    await page
+      .getByTestId('namespace-listbox')
+      .getByRole('button', { name: 'copy flag segments' })
+      .click();
+
+    // verify the referenced segment was copied
+    await page.getByRole('link', { name: 'Segments' }).click();
+    await page.getByRole('link', { name: 'copy-referenced-segment' }).click();
+    await expect(page.getByText('Copy Referenced Segment')).toBeVisible();
+
+    // verify the flag rule referencing it was copied
+    await page.getByRole('link', { name: 'Flags' }).click();
+    await page.getByRole('link', { name: 'test-flag' }).click();
+    await page.getByRole('link', { name: 'Rules' }).click();
+    await expect(page.getByText('Copy Referenced Segment')).toBeVisible();
+  });
+
   test('can copy flag to another environment', async ({ page }) => {
     test.setTimeout(30_000);
 
