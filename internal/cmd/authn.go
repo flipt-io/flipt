@@ -74,16 +74,9 @@ func authenticationGRPC(
 	handlers *grpchan.HandlerMap,
 	authOpts ...containers.Option[authmiddlewaregrpc.InterceptorOptions],
 ) ([]grpc.UnaryServerInterceptor, []grpc.StreamServerInterceptor, func(context.Context) error, error) {
-	var (
-		shutdown = func(ctx context.Context) error {
-			return nil
-		}
-		authCfg = cfg.Authentication
-	)
-
-	if !authCfg.Enabled() {
-		rpcauth.RegisterPublicAuthenticationServiceServer(handlers, public.NewServer(logger, authCfg))
-		return nil, nil, shutdown, nil
+	if !cfg.Authentication.Enabled() {
+		rpcauth.RegisterPublicAuthenticationServiceServer(handlers, public.NewServer(logger, cfg.Authentication))
+		return nil, nil, func(context.Context) error { return nil }, nil
 	}
 
 	store, err := getAuthStore(logger, cfg)
@@ -91,20 +84,49 @@ func authenticationGRPC(
 		return nil, nil, nil, err
 	}
 
+	return authenticationGRPCWithStore(ctx, logger, cfg, handlers, store, authOpts...)
+}
+
+// authenticationGRPCWithStore registers the authentication services and builds the authentication
+// interceptor chains backed by the provided store.
+func authenticationGRPCWithStore(
+	ctx context.Context,
+	logger *zap.Logger,
+	cfg *config.Config,
+	handlers *grpchan.HandlerMap,
+	store storageauth.Store,
+	authOpts ...containers.Option[authmiddlewaregrpc.InterceptorOptions],
+) ([]grpc.UnaryServerInterceptor, []grpc.StreamServerInterceptor, func(context.Context) error, error) {
+	var (
+		authCfg = cfg.Authentication
+		err     error
+	)
+
 	oidcRegister := authoidc.NewRegistry(authCfg)
 	rpcauth.RegisterPublicAuthenticationServiceServer(handlers, public.NewServer(logger, authCfg))
 	rpcauth.RegisterAuthenticationServiceServer(handlers, authn.NewServer(logger, store, authCfg, oidcRegister))
 
-	shutdown = store.Shutdown
+	shutdown := store.Shutdown
 
 	var (
 		unaryInterceptors  []grpc.UnaryServerInterceptor
 		streamInterceptors []grpc.StreamServerInterceptor
+		emailMatches       []*regexp.Regexp
 	)
 
 	// register auth method oidc service
 	if authCfg.Methods.OIDC.Enabled {
-		rpcauth.RegisterAuthenticationMethodOIDCServiceServer(handlers, authoidc.NewServer(logger, store, oidcRegister, authCfg))
+		emailMatches = make([]*regexp.Regexp, 0, len(authCfg.Methods.OIDC.Method.EmailMatches))
+		for _, em := range authCfg.Methods.OIDC.Method.EmailMatches {
+			rgx, err := regexp.Compile(em)
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("failed compiling string for pattern: %s: %w", em, err)
+			}
+
+			emailMatches = append(emailMatches, rgx)
+		}
+
+		rpcauth.RegisterAuthenticationMethodOIDCServiceServer(handlers, authoidc.NewServer(logger, store, oidcRegister, authCfg, authoidc.WithEmailMatches(emailMatches)))
 
 		logger.Debug("authentication method \"oidc\" server registered")
 	}
@@ -211,19 +233,9 @@ func authenticationGRPC(
 			authOpts...,
 		), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
 
-		if authCfg.Methods.OIDC.Enabled && len(authCfg.Methods.OIDC.Method.EmailMatches) != 0 {
-			rgxs := make([]*regexp.Regexp, 0, len(authCfg.Methods.OIDC.Method.EmailMatches))
-
-			for _, em := range authCfg.Methods.OIDC.Method.EmailMatches {
-				rgx, err := regexp.Compile(em)
-				if err != nil {
-					return nil, nil, nil, fmt.Errorf("failed compiling string for pattern: %s: %w", em, err)
-				}
-
-				rgxs = append(rgxs, rgx)
-			}
-
-			unaryInterceptors = append(unaryInterceptors, selector.UnaryServerInterceptor(authmiddlewaregrpc.EmailMatchingUnaryInterceptor(logger, rgxs, authOpts...), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
+		if len(emailMatches) != 0 {
+			unaryInterceptors = append(unaryInterceptors, selector.UnaryServerInterceptor(authmiddlewaregrpc.EmailMatchingUnaryInterceptor(logger, emailMatches, authOpts...), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
+			streamInterceptors = append(streamInterceptors, selector.StreamServerInterceptor(authmiddlewaregrpc.EmailMatchingStreamInterceptor(logger, emailMatches, authOpts...), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
 		}
 
 		// at this point, we have already registered all authentication methods that are enabled
