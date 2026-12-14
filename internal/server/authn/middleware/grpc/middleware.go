@@ -461,38 +461,56 @@ func EmailMatchingUnaryInterceptor(logger *zap.Logger, rgxs []*regexp.Regexp, o 
 			return handler(ctx, req)
 		}
 
-		auth := GetAuthenticationFrom(ctx)
-		if auth == nil {
-			logger.Error("unauthenticated", zap.String("reason", "authentication required for email matching"))
-			return nil, errUnauthenticated
-		}
-
-		// this mechanism only applies to authentications created using OIDC
-		if auth.Method != authrpc.Method_METHOD_OIDC {
-			return handler(ctx, req)
-		}
-
-		email, ok := auth.Metadata["io.flipt.auth.oidc.email"]
-		if !ok {
-			logger.Debug("no email provided but required for auth")
-			return ctx, errUnauthenticated
-		}
-
-		matched := false
-
-		for _, rgx := range rgxs {
-			if matched = rgx.MatchString(email); matched {
-				break
-			}
-		}
-
-		if !matched {
-			logger.Error("unauthenticated", zap.String("reason", "email is not allowed"))
-			return ctx, errUnauthenticated
+		if err := checkEmailMatches(ctx, logger, rgxs); err != nil {
+			return nil, err
 		}
 
 		return handler(ctx, req)
 	}
+}
+
+// EmailMatchingStreamInterceptor is a grpc.StreamServerInterceptor only used in the case where the user is using OIDC
+// and wants to whitelist a group of users issuing operations against the Flipt server.
+func EmailMatchingStreamInterceptor(logger *zap.Logger, rgxs []*regexp.Regexp, o ...containers.Option[InterceptorOptions]) grpc.StreamServerInterceptor {
+	var opts InterceptorOptions
+	containers.ApplyAll(&opts, o...)
+
+	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+		ctx := stream.Context()
+		// skip auth for any preconfigured servers
+		if skipped(ctx, srv, opts) {
+			logger.Debug("skipping authentication for server", zap.String("method", info.FullMethod))
+			return handler(srv, stream)
+		}
+
+		if err := checkEmailMatches(ctx, logger, rgxs); err != nil {
+			return err
+		}
+
+		return handler(srv, stream)
+	}
+}
+
+// checkEmailMatches ensures that OIDC authentications found on the context carry an email
+// address which matches at least one of the provided patterns.
+func checkEmailMatches(ctx context.Context, logger *zap.Logger, rgxs []*regexp.Regexp) error {
+	auth := GetAuthenticationFrom(ctx)
+	if auth == nil {
+		logger.Error("unauthenticated", zap.String("reason", "authentication required for email matching"))
+		return errUnauthenticated
+	}
+
+	// this mechanism only applies to authentications created using OIDC
+	if auth.Method != authrpc.Method_METHOD_OIDC {
+		return nil
+	}
+
+	if !method.OIDCEmailAllowed(auth.Metadata, rgxs) {
+		logger.Error("unauthenticated", zap.String("reason", "email is missing, unverified or not allowed"))
+		return errUnauthenticated
+	}
+
+	return nil
 }
 
 // clientTokenFromMetadata extracts a client token found in the incoming request metadata
