@@ -2,6 +2,8 @@ package method
 
 import (
 	"context"
+	"regexp"
+	"slices"
 
 	"go.flipt.io/flipt/errors"
 	"google.golang.org/grpc/metadata"
@@ -35,4 +37,28 @@ func CallbackValidateState(ctx context.Context, state string) error {
 // It is the common interface between the JWT and Kubernetes methods.
 type JWTValidator interface {
 	Validate(ctx context.Context, token string) (map[string]any, error)
+}
+
+// OIDCEmailAllowed reports whether the OIDC authentication metadata carries an email which
+// matches at least one of the provided patterns. An email the provider explicitly reports as
+// unverified (email_verified=false) is never allowed, as it may be attacker-controlled.
+// Providers which omit the email_verified claim entirely are trusted to only issue verified emails.
+func OIDCEmailAllowed(md map[string]string, rgxs []*regexp.Regexp) bool {
+	if verified, ok := md[StorageMetadataOIDCEmailVerified]; ok && verified != "true" {
+		return false
+	}
+
+	return EmailMatches(md[StorageMetadataOIDCEmail], rgxs)
+}
+
+// EmailMatches reports whether the provided email matches at least one of the provided patterns.
+// An empty email never matches.
+func EmailMatches(email string, rgxs []*regexp.Regexp) bool {
+	if email == "" {
+		return false
+	}
+
+	return slices.ContainsFunc(rgxs, func(rgx *regexp.Regexp) bool {
+		return rgx.MatchString(email)
+	})
 }
