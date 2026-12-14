@@ -3,6 +3,16 @@
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.3](https://github.com/flipt-io/flipt/releases/tag/v2.14.3) - 2026-12-14
+
+### Security
+
+- **OIDC authentication (security)**: `authentication.methods.oidc.email_matches` is now enforced on streaming RPCs, such as the client evaluation snapshot stream. Previously it was checked only on unary RPCs, so an OIDC user whose email did not match could still stream evaluation snapshots. The OIDC callback now also rejects non-matching emails before issuing a session, so those users no longer receive a client token (GHSA-3qj9-74m9-cmmj)
+
+### Changed
+
+- **OIDC authentication (upgrade note)**: When `email_matches` is configured, users whose provider reports `email_verified=false` are now rejected, at login and on every request. Providers that omit the `email_verified` claim are unaffected. `email_matches` is also enforced at login when `authentication.required` is `false` (GHSA-3qj9-74m9-cmmj)
+
 ## [2.14.2](https://github.com/flipt-io/flipt/releases/tag/v2.14.2) - 2026-11-18
 
 ### Security
