@@ -504,6 +504,22 @@ func TestEmailMatchingInterceptor(t *testing.T) {
 	)
 	require.NoError(t, err)
 
+	verifiedAuth := &authrpc.Authentication{
+		Method: authrpc.Method_METHOD_OIDC,
+		Metadata: map[string]string{
+			"io.flipt.auth.oidc.email":          "foo@flipt.io",
+			"io.flipt.auth.oidc.email_verified": "true",
+		},
+	}
+
+	unverifiedAuth := &authrpc.Authentication{
+		Method: authrpc.Method_METHOD_OIDC,
+		Metadata: map[string]string{
+			"io.flipt.auth.oidc.email":          "foo@flipt.io",
+			"io.flipt.auth.oidc.email_verified": "false",
+		},
+	}
+
 	staticClientToken, staticStoreAuth, err := authenticator.CreateAuthentication(
 		context.TODO(),
 		&authn.CreateAuthenticationRequest{
@@ -582,6 +598,17 @@ func TestEmailMatchingInterceptor(t *testing.T) {
 			},
 			auth:        nonEmailStoredAuth,
 			expectedErr: errUnauthenticated,
+		},
+		{
+			name:         "successful email match (verified email)",
+			emailMatches: []string{"^.*@flipt.io$"},
+			auth:         verifiedAuth,
+		},
+		{
+			name:         "email matches but is unverified",
+			emailMatches: []string{"^.*@flipt.io$"},
+			auth:         unverifiedAuth,
+			expectedErr:  errUnauthenticated,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -335,6 +335,13 @@ func EmailMatchingInterceptor(logger *zap.Logger, rgxs []*regexp.Regexp, o ...co
 			return ctx, errUnauthenticated
 		}
 
+		// an email the provider explicitly reports as unverified may be attacker-controlled.
+		// providers which omit the email_verified claim are trusted to only issue verified emails.
+		if verified, ok := auth.Metadata["io.flipt.auth.oidc.email_verified"]; ok && verified != "true" {
+			logger.Error("unauthenticated", zap.String("reason", "email is not verified"))
+			return ctx, errUnauthenticated
+		}
+
 		matched := false
 
 		for _, rgx := range rgxs {
