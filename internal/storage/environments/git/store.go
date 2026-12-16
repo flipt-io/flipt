@@ -28,6 +28,7 @@ import (
 	rpcenvironments "go.flipt.io/flipt/rpc/v2/environments"
 	rpcevaluation "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
 )
 
 var (
@@ -400,6 +401,7 @@ func (e *Environment) CreateNamespace(ctx context.Context, rev string, ns *rpcen
 		return storagefs.Change{
 			Verb:     storagefs.VerbCreate,
 			Resource: storagefs.Resource{Type: serverenvs.NewResourceType("flipt.config", "Namespace"), Key: ns.Key},
+			Value:    ns,
 		}, nil
 	})
 }
@@ -413,6 +415,7 @@ func (e *Environment) UpdateNamespace(ctx context.Context, rev string, ns *rpcen
 		return storagefs.Change{
 			Verb:     storagefs.VerbUpdate,
 			Resource: storagefs.Resource{Type: serverenvs.NewResourceType("flipt.config", "Namespace"), Key: ns.Key},
+			Value:    ns,
 		}, nil
 	})
 }
@@ -566,6 +569,7 @@ func (s *store) CreateResource(ctx context.Context, r *rpcenvironments.Resource)
 			Namespace: r.NamespaceKey,
 			Key:       r.Key,
 		},
+		Value: resourceValue(r),
 	})
 
 	return s.rstore.PutResource(ctx, s.fs, r)
@@ -579,9 +583,22 @@ func (s *store) UpdateResource(ctx context.Context, r *rpcenvironments.Resource)
 			Namespace: r.NamespaceKey,
 			Key:       r.Key,
 		},
+		Value: resourceValue(r),
 	})
 
 	return s.rstore.PutResource(ctx, s.fs, r)
+}
+
+// resourceValue decodes the resource payload so templates can read the fields
+// the change wrote. An undecodable payload is reported as absent rather than
+// failing the write it describes.
+func resourceValue(r *rpcenvironments.Resource) proto.Message {
+	value, err := r.GetPayload().UnmarshalNew()
+	if err != nil {
+		return nil
+	}
+
+	return value
 }
 
 func (s *store) DeleteResource(ctx context.Context, namespace string, key string) error {
