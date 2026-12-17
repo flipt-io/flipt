@@ -25,8 +25,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: flipt-io/agents/actions/issue-health@main # pin to a tag/SHA to freeze the checker
+      # Pinned because this job holds secrets. Review changes before bumping.
+      - uses: flipt-io/agents/actions/issue-health@408417d86b6cf45530bc72e6b14dd7959e3a1522
         env:
           # pi-ai's cloudflare-workers-ai provider reads these directly from
           # process.env — passed through the composite action's inherited env.
