@@ -10,6 +10,7 @@ import (
 
 	"github.com/blang/semver/v4"
 	"go.flipt.io/flipt/rpc/flipt"
+	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -204,11 +205,11 @@ func (c Constraint) MarshalYAML() (any, error) {
 
 func (c *Constraint) UnmarshalYAML(unmarshal func(any) error) error {
 	var aux struct {
-		Type        string `yaml:"type"`
-		Property    string `yaml:"property"`
-		Operator    string `yaml:"operator"`
-		Value       any    `yaml:"value"`
-		Description string `yaml:"description"`
+		Type        string    `yaml:"type"`
+		Property    string    `yaml:"property"`
+		Operator    string    `yaml:"operator"`
+		Value       yaml.Node `yaml:"value"`
+		Description string    `yaml:"description"`
 	}
 
 	if err := unmarshal(&aux); err != nil {
@@ -220,11 +221,33 @@ func (c *Constraint) UnmarshalYAML(unmarshal func(any) error) error {
 	c.Operator = aux.Operator
 	c.Description = aux.Description
 
-	if err := setConstraintValue(c, aux.Value); err != nil {
+	timestampsToStrings(&aux.Value)
+
+	var value any
+	if err := aux.Value.Decode(&value); err != nil {
 		return err
 	}
 
-	return nil
+	return setConstraintValue(c, value)
+}
+
+// timestampsToStrings retags unquoted YAML timestamps (e.g. 2024-01-01) as
+// strings, so that they are decoded as written rather than as time.Time.
+// It handles a scalar or a flat list, the only forms a constraint value takes.
+func timestampsToStrings(value *yaml.Node) {
+	value = resolveAlias(value)
+	for _, node := range append([]*yaml.Node{value}, value.Content...) {
+		if node = resolveAlias(node); node.ShortTag() == "!!timestamp" {
+			node.Tag = "!!str"
+		}
+	}
+}
+
+func resolveAlias(node *yaml.Node) *yaml.Node {
+	if node.Kind == yaml.AliasNode {
+		return node.Alias
+	}
+	return node
 }
 
 func (c Constraint) MarshalJSON() ([]byte, error) {
