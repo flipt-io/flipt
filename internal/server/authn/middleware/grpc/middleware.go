@@ -17,6 +17,7 @@ import (
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/selector"
 	"github.com/hashicorp/cap/jwt"
 	"go.flipt.io/flipt/internal/containers"
+	"go.flipt.io/flipt/internal/server/authn/method"
 	middlewarecommon "go.flipt.io/flipt/internal/server/authn/middleware/common"
 	"go.flipt.io/flipt/rpc/flipt"
 	authrpc "go.flipt.io/flipt/rpc/flipt/auth"
@@ -329,7 +330,7 @@ func EmailMatchingInterceptor(logger *zap.Logger, rgxs []*regexp.Regexp, o ...co
 			return handler(ctx, req)
 		}
 
-		email, ok := auth.Metadata["io.flipt.auth.oidc.email"]
+		email, ok := auth.Metadata[method.StorageMetadataOIDCEmail]
 		if !ok {
 			logger.Debug("no email provided but required for auth")
 			return ctx, errUnauthenticated
@@ -337,7 +338,7 @@ func EmailMatchingInterceptor(logger *zap.Logger, rgxs []*regexp.Regexp, o ...co
 
 		// an email the provider explicitly reports as unverified may be attacker-controlled.
 		// providers which omit the email_verified claim are trusted to only issue verified emails.
-		if verified, ok := auth.Metadata["io.flipt.auth.oidc.email_verified"]; ok && verified != "true" {
+		if verified, ok := auth.Metadata[method.StorageMetadataOIDCEmailVerified]; ok && verified != "true" {
 			logger.Error("unauthenticated", zap.String("reason", "email is not verified"))
 			return ctx, errUnauthenticated
 		}

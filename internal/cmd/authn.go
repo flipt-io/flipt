@@ -165,9 +165,21 @@ func authenticationGRPC(
 		logger.Debug("authentication method \"token\" server registered")
 	}
 
+	var emailMatches []*regexp.Regexp
+
 	// register auth method oidc service
 	if authCfg.Methods.OIDC.Enabled {
-		rpcauth.RegisterAuthenticationMethodOIDCServiceServer(handlers, authoidc.NewServer(logger, store, authCfg))
+		emailMatches = make([]*regexp.Regexp, 0, len(authCfg.Methods.OIDC.Method.EmailMatches))
+		for _, em := range authCfg.Methods.OIDC.Method.EmailMatches {
+			rgx, err := regexp.Compile(em)
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed compiling string for pattern: %s: %w", em, err)
+			}
+
+			emailMatches = append(emailMatches, rgx)
+		}
+
+		rpcauth.RegisterAuthenticationMethodOIDCServiceServer(handlers, authoidc.NewServer(logger, store, authCfg, authoidc.WithEmailMatches(emailMatches)))
 
 		logger.Debug("authentication method \"oidc\" server registered")
 	}
@@ -250,19 +262,8 @@ func authenticationGRPC(
 			authOpts...,
 		), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
 
-		if authCfg.Methods.OIDC.Enabled && len(authCfg.Methods.OIDC.Method.EmailMatches) != 0 {
-			rgxs := make([]*regexp.Regexp, 0, len(authCfg.Methods.OIDC.Method.EmailMatches))
-
-			for _, em := range authCfg.Methods.OIDC.Method.EmailMatches {
-				rgx, err := regexp.Compile(em)
-				if err != nil {
-					return nil, nil, fmt.Errorf("failed compiling string for pattern: %s: %w", em, err)
-				}
-
-				rgxs = append(rgxs, rgx)
-			}
-
-			interceptors = append(interceptors, selector.UnaryServerInterceptor(authmiddlewaregrpc.EmailMatchingInterceptor(logger, rgxs, authOpts...), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
+		if len(emailMatches) != 0 {
+			interceptors = append(interceptors, selector.UnaryServerInterceptor(authmiddlewaregrpc.EmailMatchingInterceptor(logger, emailMatches, authOpts...), authmiddlewaregrpc.ClientTokenInterceptorSelector()))
 		}
 
 		if authCfg.Methods.Token.Enabled {

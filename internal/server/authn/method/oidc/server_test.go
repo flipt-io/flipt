@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,8 @@ import (
 	"go.flipt.io/flipt/internal/server/authn/method"
 	authoidc "go.flipt.io/flipt/internal/server/authn/method/oidc"
 	oidctesting "go.flipt.io/flipt/internal/server/authn/method/oidc/testing"
+	"go.flipt.io/flipt/internal/storage"
+	storageauth "go.flipt.io/flipt/internal/storage/authn"
 	"go.flipt.io/flipt/rpc/flipt/auth"
 	"go.uber.org/zap/zaptest"
 	"golang.org/x/net/html"
@@ -528,6 +531,165 @@ func testOIDCFlow(t *testing.T, ctx context.Context, tp *oidc.TestProvider, clie
 			assert.NotEqual(t, "flipt_client_token", cookie.Name, "attacker must not get a session")
 		}
 	})
+}
+
+func Test_Server_Callback_EmailMatches(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		claims       map[string]any
+		emailMatches []string
+		allowed      bool
+	}{
+		{name: "no patterns configured", allowed: true},
+		{name: "email matches pattern", emailMatches: []string{"^.*@flipt.io$"}, allowed: true},
+		{name: "email matches one of many patterns", emailMatches: []string{"^.*@example.com$", "^mark@flipt.io$"}, allowed: true},
+		{name: "email does not match pattern", emailMatches: []string{"^.*@example.com$"}, allowed: false},
+		{
+			name:         "verified email matches pattern",
+			claims:       map[string]any{"email": "mark@flipt.io", "email_verified": true},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      true,
+		},
+		{
+			name:         "unverified email matches pattern",
+			claims:       map[string]any{"email": "mark@flipt.io", "email_verified": false},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      false,
+		},
+		{
+			name:    "unverified email without patterns configured",
+			claims:  map[string]any{"email": "mark@flipt.io", "email_verified": false},
+			allowed: true,
+		},
+		{
+			name:         "email not provided",
+			claims:       map[string]any{"name": "Mark Phelps"},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      false,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var (
+				router        = chi.NewRouter()
+				httpServer    = httptest.NewServer(router)
+				clientAddress = strings.Replace(httpServer.URL, "127.0.0.1", "localhost", 1)
+
+				id, secret = "client_id", "client_secret"
+				nonce      = "static"
+
+				logger = zaptest.NewLogger(t)
+				ctx    = context.Background()
+			)
+			t.Cleanup(httpServer.Close)
+
+			providerClaims := tt.claims
+			if providerClaims == nil {
+				providerClaims = map[string]any{"email": "mark@flipt.io"}
+			}
+
+			priv, err := rsa.GenerateKey(rand.Reader, 2048)
+			require.NoError(t, err)
+
+			tp := oidc.StartTestProvider(t, oidc.WithNoTLS(), oidc.WithTestDefaults(&oidc.TestProviderDefaults{
+				SubjectInfo: map[string]*oidc.TestSubject{
+					"mark": {
+						Password:     "phelps",
+						CustomClaims: providerClaims,
+					},
+				},
+				SigningKey: &oidc.TestSigningKey{
+					PrivKey: priv,
+					PubKey:  priv.Public(),
+					Alg:     oidc.RS256,
+				},
+				AllowedRedirectURIs: []string{
+					fmt.Sprintf("%s/auth/v1/method/oidc/google/callback", clientAddress),
+				},
+				ClientID:      &id,
+				ClientSecret:  &secret,
+				ExpectedNonce: &nonce,
+			}))
+			t.Cleanup(func() { tp.Stop() })
+
+			authConfig := config.AuthenticationConfig{
+				Session: config.AuthenticationSession{
+					Domain:        "localhost",
+					TokenLifetime: 1 * time.Hour,
+					StateLifetime: 10 * time.Minute,
+				},
+				Methods: config.AuthenticationMethods{
+					OIDC: config.AuthenticationMethod[config.AuthenticationMethodOIDCConfig]{
+						Enabled: true,
+						Method: config.AuthenticationMethodOIDCConfig{
+							EmailMatches: tt.emailMatches,
+							Providers: map[string]config.AuthenticationMethodOIDCProvider{
+								"google": {
+									IssuerURL:       tp.Addr(),
+									ClientID:        id,
+									ClientSecret:    secret,
+									RedirectAddress: clientAddress,
+								},
+							},
+						},
+					},
+				},
+			}
+
+			rgxs := make([]*regexp.Regexp, 0, len(tt.emailMatches))
+			for _, em := range tt.emailMatches {
+				rgxs = append(rgxs, regexp.MustCompile(em))
+			}
+
+			server := oidctesting.StartHTTPServer(t, ctx, logger, authConfig, router,
+				authoidc.WithEmailMatches(rgxs),
+			)
+			t.Cleanup(func() { _ = server.Stop() })
+
+			jar, err := cookiejar.New(&cookiejar.Options{})
+			require.NoError(t, err)
+
+			client := &http.Client{
+				CheckRedirect: func(*http.Request, []*http.Request) error {
+					return http.ErrUseLastResponse
+				},
+				Jar: jar,
+			}
+
+			callbackURL := clientAddress + "/auth/v1/method/oidc/google/callback"
+			authURL := authorizeURL(t, ctx, client, clientAddress)
+			expectLogin(t, tp, client, callbackURL, authURL, false)
+			location := loginAsMark(t, ctx, client, authURL, tp.Addr())
+
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
+			require.NoError(t, err)
+
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			resp.Body.Close()
+
+			var tokenCookieSet bool
+			for _, c := range resp.Cookies() {
+				if c.Name == "flipt_client_token" && c.Value != "" {
+					tokenCookieSet = true
+				}
+			}
+
+			stored, err := server.GRPCServer.Store.ListAuthentications(ctx, &storage.ListRequest[storageauth.ListAuthenticationsPredicate]{})
+			require.NoError(t, err)
+
+			if tt.allowed {
+				assert.Equal(t, http.StatusFound, resp.StatusCode)
+				assert.True(t, tokenCookieSet, "expected client token cookie to be set")
+				require.Len(t, stored.Results, 1)
+				assert.Equal(t, providerClaims["email"], stored.Results[0].Metadata["io.flipt.auth.oidc.email"])
+				return
+			}
+
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+			assert.False(t, tokenCookieSet, "expected no client token cookie")
+			assert.Empty(t, stored.Results, "expected no authentication to be created")
+		})
+	}
 }
 
 // parseLoginFormHiddenValues parses the contents of the supplied reader as HTML.

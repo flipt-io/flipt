@@ -10,6 +10,7 @@ import (
 	"go.flipt.io/flipt/internal/config"
 	"go.flipt.io/flipt/internal/gateway"
 	"go.flipt.io/flipt/internal/server/authn/method"
+	"go.flipt.io/flipt/internal/server/authn/method/oidc"
 	"go.flipt.io/flipt/rpc/flipt/auth"
 	"go.uber.org/zap"
 )
@@ -24,12 +25,13 @@ func StartHTTPServer(
 	logger *zap.Logger,
 	conf config.AuthenticationConfig,
 	router chi.Router,
+	opts ...oidc.Option,
 ) *HTTPServer {
 	t.Helper()
 
 	var (
 		httpServer = &HTTPServer{
-			GRPCServer: StartGRPCServer(t, ctx, logger, conf),
+			GRPCServer: StartGRPCServer(t, ctx, logger, conf, opts...),
 		}
 
 		oidcmiddleware = method.NewHTTPMiddleware(conf.Session)
