@@ -138,7 +138,7 @@ jobs:
         run: |
           cd build
 
-          if [[ $TAG == $(mise run release:latest go.flipt.io/flipt) ]]; then
+          if [[ $TAG == $(mise run release:latest "$TAG") ]]; then
             docker pull flipt/flipt:$TAG
             skopeo copy --all docker://flipt/flipt:$TAG docker://flipt/flipt:latest
 
