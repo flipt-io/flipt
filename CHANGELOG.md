@@ -3,6 +3,23 @@
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.62.2](https://github.com/flipt-io/flipt/releases/tag/v1.62.2) - 2026-12-19
+
+### Changed
+
+- **OIDC (upgrade note)**: When `email_matches` is set, users whose provider reports `email_verified=false` can no longer authenticate, and their existing sessions are rejected. Providers that omit the `email_verified` claim are unaffected
+
+### Fixed
+
+- **OIDC (security)**: Reject emails the provider reports as unverified when `email_matches` is set. Previously, a user could satisfy the allow-list with an address they had not verified (#6797)
+- **OIDC (security)**: Enforce `email_matches` in the login callback, so users who are not allowed are rejected before an authentication is created (#6810)
+
+### Dependencies
+
+- **Go toolchain (security)**: Update to Go 1.27.5 (#6792)
+- **Go modules (security)**: Update `golang.org/x/net` to v0.64.0 (#6794) and `github.com/go-chi/chi/v5` to v5.5.0 (#6793)
+- **UI (security)**: Update Vite to v6.4.6 (#6802) and React Router to v7.18.5 (#6765)
+
 ## [v1.62.1](https://github.com/flipt-io/flipt/releases/tag/v1.62.1) - 2026-11-17
 
 ### Fixed
