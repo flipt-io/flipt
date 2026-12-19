@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,13 +19,15 @@ import (
 	"go.flipt.io/flipt/rpc/flipt/auth"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
 	storageMetadataOIDCProvider          = "io.flipt.auth.oidc.provider"
-	storageMetadataOIDCEmail             = "io.flipt.auth.oidc.email"
-	storageMetadataOIDCEmailVerified     = "io.flipt.auth.oidc.email_verified"
+	storageMetadataOIDCEmail             = method.StorageMetadataOIDCEmail
+	storageMetadataOIDCEmailVerified     = method.StorageMetadataOIDCEmailVerified
 	storageMetadataOIDCName              = "io.flipt.auth.oidc.name"
 	storageMetadataOIDCProfile           = "io.flipt.auth.oidc.profile"
 	storageMetadataOIDCPicture           = "io.flipt.auth.oidc.picture"
@@ -35,6 +38,30 @@ const (
 // errProviderNotFound is returned when a provider is requested which
 // was not configured
 var errProviderNotFound = errors.ErrNotFound("provider not found")
+
+type (
+	optionFunc func(*options)
+	options    struct {
+		emailMatches           []*regexp.Regexp
+		emailMatchesConfigured bool
+	}
+)
+
+func (f optionFunc) apply(o *options) { f(o) }
+
+// Option configures the OIDC Server.
+type Option interface {
+	apply(*options)
+}
+
+// WithEmailMatches restricts the users allowed to authenticate to those whose email
+// address matches at least one of the provided patterns.
+func WithEmailMatches(rgxs []*regexp.Regexp) Option {
+	return optionFunc(func(o *options) {
+		o.emailMatches = rgxs
+		o.emailMatchesConfigured = true
+	})
+}
 
 // PKCEVerifierFor returns the PKCE code verifier for the login bound to the
 // supplied secret (see method.VerifierCookieKey).
@@ -75,6 +102,8 @@ type Server struct {
 	store  storageauth.Store
 	config config.AuthenticationConfig
 
+	emailMatches []*regexp.Regexp
+
 	auth.UnimplementedAuthenticationMethodOIDCServiceServer
 }
 
@@ -82,6 +111,7 @@ func NewServer(
 	logger *zap.Logger,
 	store storageauth.Store,
 	config config.AuthenticationConfig,
+	opts ...Option,
 ) *Server {
 	for name, provider := range config.Methods.OIDC.Method.Providers {
 		if provider.Nonce != "" {
@@ -89,10 +119,29 @@ func NewServer(
 		}
 	}
 
+	o := options{}
+	for _, opt := range opts {
+		opt.apply(&o)
+	}
+
+	emailMatches := o.emailMatches
+	if !o.emailMatchesConfigured {
+		for _, em := range config.Methods.OIDC.Method.EmailMatches {
+			rgx, err := regexp.Compile(em)
+			if err != nil {
+				logger.Warn("invalid oidc email_matches pattern", zap.String("pattern", em), zap.Error(err))
+				continue
+			}
+
+			emailMatches = append(emailMatches, rgx)
+		}
+	}
+
 	return &Server{
-		logger: logger,
-		store:  store,
-		config: config,
+		logger:       logger,
+		store:        store,
+		config:       config,
+		emailMatches: emailMatches,
 	}
 }
 
@@ -194,6 +243,11 @@ func (s *Server) Callback(ctx context.Context, req *auth.CallbackRequest) (_ *au
 		return nil, err
 	}
 	claims.addToMetadata(metadata)
+
+	if !s.emailAllowed(metadata) {
+		s.logger.Warn("callback: email is missing, unverified or not allowed", zap.String("provider", req.Provider))
+		return nil, status.Error(codes.Unauthenticated, "callback: email is not allowed")
+	}
 
 	clientToken, a, err := s.store.CreateAuthentication(ctx, &storageauth.CreateAuthenticationRequest{
 		Method:    auth.Method_METHOD_OIDC,
@@ -310,4 +364,14 @@ func (c claims) addToMetadata(m map[string]string) {
 	if c.Verified != nil {
 		m[storageMetadataOIDCEmailVerified] = fmt.Sprintf("%v", *c.Verified)
 	}
+}
+
+// emailAllowed reports whether the authentication metadata satisfies the configured email_matches
+// patterns. When no patterns are configured every user is allowed.
+func (s *Server) emailAllowed(md map[string]string) bool {
+	if len(s.emailMatches) == 0 {
+		return true
+	}
+
+	return method.OIDCEmailAllowed(md, s.emailMatches)
 }

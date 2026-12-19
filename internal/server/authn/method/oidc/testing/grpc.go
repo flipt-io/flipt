@@ -30,7 +30,7 @@ func (s *GRPCServer) Client() auth.AuthenticationMethodOIDCServiceClient {
 	return auth.NewAuthenticationMethodOIDCServiceClient(s.ClientConn)
 }
 
-func StartGRPCServer(t *testing.T, ctx context.Context, logger *zap.Logger, conf config.AuthenticationConfig) *GRPCServer {
+func StartGRPCServer(t *testing.T, ctx context.Context, logger *zap.Logger, conf config.AuthenticationConfig, opts ...oidc.Option) *GRPCServer {
 	t.Helper()
 
 	var (
@@ -48,7 +48,7 @@ func StartGRPCServer(t *testing.T, ctx context.Context, logger *zap.Logger, conf
 		}
 	)
 
-	auth.RegisterAuthenticationMethodOIDCServiceServer(server, oidc.NewServer(logger, store, conf))
+	auth.RegisterAuthenticationMethodOIDCServiceServer(server, oidc.NewServer(logger, store, conf, opts...))
 
 	go func() {
 		defer close(grpcServer.errc)
