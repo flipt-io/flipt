@@ -45,6 +45,7 @@ checksum:
 
 release:
   prerelease: auto # enable rc releases (e.g. v1.0.0-rc.1)
+  make_latest: false # v2 releases hold the "Latest" badge on GitHub
   target_commitish: "{{ .Commit }}"
   footer: |
     ## Installation
