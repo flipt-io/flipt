@@ -42,7 +42,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
-	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0
 	github.com/h2non/gock v1.2.0
 	github.com/hashicorp/cap v0.16.0
 	github.com/hashicorp/go-retryablehttp v0.7.8
@@ -97,8 +97,8 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/term v0.49.0
 	google.golang.org/api v0.318.0
-	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
+	google.golang.org/genproto/googleapis/api v0.0.0-20261214173527-5f09e1c32006
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/segmentio/analytics-go.v3 v3.1.0
@@ -202,7 +202,6 @@ require (
 	github.com/google/wire v0.7.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
-	github.com/grpc-ecosystem/grpc-gateway v1.16.0 // indirect
 	github.com/h2non/parth v0.0.0-20190131123155-b4df798d6542 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-cleanhttp v0.5.2 // indirect
