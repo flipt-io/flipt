@@ -12,6 +12,13 @@ name: PR Review
 # the PR's code — it reads the diff via the `gh` API. Do NOT add
 # `ref: ${{ github.event.pull_request.head.* }}` to the checkout, and do not run
 # any build steps, scripts, or Make targets from the PR in this workflow.
+#
+# PRs from forks also wait for a maintainer to approve the run, through the
+# required reviewers on the `fork-pr-review` environment. Keep that environment
+# in place: if it is deleted, GitHub recreates it with no protection.
+#
+# GitHub blocks `pull_request_target` on public repos by default, so this
+# workflow also needs an Actions policy that allows the event.
 
 on:
   pull_request_target:
@@ -30,13 +37,19 @@ jobs:
   review:
     # Skip Dependabot (it runs in a restricted context and we don't review it).
     if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
+    environment: >-
+      ${{ github.event.pull_request.head.repo.full_name != github.repository
+      && 'fork-pr-review' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       # Default ref is the base branch (v2), NOT the PR head — keep it that way.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: flipt-io/agents/actions/pr-review@main # pin to a tag/SHA to freeze the reviewer
+      # Pinned because this job holds secrets. Review changes before bumping.
+      - uses: flipt-io/agents/actions/pr-review@408417d86b6cf45530bc72e6b14dd7959e3a1522
         env:
           # pi-ai's cloudflare-workers-ai provider reads these directly from
           # process.env — passed through the composite action's inherited env.
