@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -28,8 +29,8 @@ import (
 
 const (
 	storageMetadataOIDCProvider      = "io.flipt.auth.oidc.provider"
-	storageMetadataOIDCEmail         = "io.flipt.auth.oidc.email"
-	storageMetadataOIDCEmailVerified = "io.flipt.auth.oidc.email_verified"
+	storageMetadataOIDCEmail         = method.StorageMetadataOIDCEmail
+	storageMetadataOIDCEmailVerified = method.StorageMetadataOIDCEmailVerified
 	storageMetadataOIDCName          = "io.flipt.auth.oidc.name"
 	storageMetadataOIDCProfile       = "io.flipt.auth.oidc.profile"
 	storageMetadataOIDCPicture       = "io.flipt.auth.oidc.picture"
@@ -44,6 +45,7 @@ type (
 	optionFunc func(*options)
 	options    struct {
 		nonceGenerator func() string
+		emailMatches   []*regexp.Regexp
 	}
 )
 
@@ -58,6 +60,12 @@ type Option interface {
 // By default oauth2.GenerateVerifier is used. Intended for tests that need predictable values.
 func WithNonceGenerator(f func() string) Option {
 	return optionFunc(func(o *options) { o.nonceGenerator = f })
+}
+
+// WithEmailMatches restricts the users allowed to authenticate to those whose email
+// address matches at least one of the provided patterns.
+func WithEmailMatches(rgxs []*regexp.Regexp) Option {
+	return optionFunc(func(o *options) { o.emailMatches = rgxs })
 }
 
 // Server is the core OIDC server implementation for Flipt.
@@ -82,6 +90,7 @@ type Server struct {
 	TokenLifetime  time.Duration
 	registry       *Registry
 	nonceGenerator func() string
+	emailMatches   []*regexp.Regexp
 
 	auth.UnimplementedAuthenticationMethodOIDCServiceServer
 }
@@ -106,6 +115,7 @@ func NewServer(
 		TokenLifetime:  config.Session.TokenLifetime,
 		registry:       registry,
 		nonceGenerator: o.nonceGenerator,
+		emailMatches:   o.emailMatches,
 	}
 }
 
@@ -203,6 +213,11 @@ func (s *Server) Callback(ctx context.Context, req *auth.CallbackRequest) (_ *au
 		return nil, status.Error(codes.Unknown, "callback: claim extraction failed")
 	}
 
+	if !s.emailAllowed(metadata) {
+		s.logger.Warn("callback: email is missing, unverified or not allowed", zap.String("provider", req.Provider))
+		return nil, status.Error(codes.Unauthenticated, "callback: email is not allowed")
+	}
+
 	authRequest := &storageauth.CreateAuthenticationRequest{
 		Method:    auth.Method_METHOD_OIDC,
 		ExpiresAt: timestamppb.New(time.Now().UTC().Add(s.TokenLifetime)),
@@ -232,6 +247,16 @@ func (s *Server) Callback(ctx context.Context, req *auth.CallbackRequest) (_ *au
 		ClientToken:    clientToken,
 		Authentication: a,
 	}, nil
+}
+
+// emailAllowed reports whether the authentication metadata satisfies the configured email_matches
+// patterns. When no patterns are configured every user is allowed.
+func (s *Server) emailAllowed(md map[string]string) bool {
+	if len(s.emailMatches) == 0 {
+		return true
+	}
+
+	return method.OIDCEmailAllowed(md, s.emailMatches)
 }
 
 func (s *Server) extractMetadata(ctx context.Context, provider *client, idToken *Tk) (map[string]string, claims, error) {

@@ -2001,3 +2001,71 @@ func TestJwtClaimsToMetadataWithClaimsMapping(t *testing.T) {
 		})
 	}
 }
+
+func TestEmailMatchingStreamInterceptor(t *testing.T) {
+	var (
+		logger = zaptest.NewLogger(t)
+		rgxs   = []*regexp.Regexp{regexp.MustCompile("^.*@flipt.io$")}
+
+		oidcAuth = func(email string) *authrpc.Authentication {
+			md := map[string]string{}
+			if email != "" {
+				md["io.flipt.auth.oidc.email"] = email
+			}
+			return &authrpc.Authentication{Method: authrpc.Method_METHOD_OIDC, Metadata: md}
+		}
+	)
+
+	for _, tt := range []struct {
+		name          string
+		auth          *authrpc.Authentication
+		server        any
+		expectErr     error
+		expectHandled bool
+	}{
+		{name: "email matches", auth: oidcAuth("foo@flipt.io"), server: &mockServer{}, expectHandled: true},
+		{name: "email does not match", auth: oidcAuth("foo@example.com"), server: &mockServer{}, expectErr: errUnauthenticated},
+		{name: "email not provided", auth: oidcAuth(""), server: &mockServer{}, expectErr: errUnauthenticated},
+		{name: "no authentication", server: &mockServer{}, expectErr: errUnauthenticated},
+		{
+			name:          "non oidc authentication",
+			auth:          &authrpc.Authentication{Method: authrpc.Method_METHOD_TOKEN},
+			server:        &mockServer{},
+			expectHandled: true,
+		},
+		{name: "server skips authentication via interface", auth: oidcAuth("foo@example.com"), server: &mockServer{skipsAuthn: true}, expectHandled: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			if tt.auth != nil {
+				ctx = ContextWithAuthentication(ctx, tt.auth)
+			}
+
+			var called bool
+			handler := func(srv any, stream grpc.ServerStream) error {
+				called = true
+				return nil
+			}
+
+			err := EmailMatchingStreamInterceptor(logger, rgxs)(tt.server, &mockStream{ctx: ctx}, &grpc.StreamServerInfo{}, handler)
+
+			assert.Equal(t, tt.expectErr, err)
+			assert.Equal(t, tt.expectHandled, called)
+		})
+	}
+
+	t.Run("server skips authentication via option", func(t *testing.T) {
+		srv := &mockServer{}
+		ctx := ContextWithAuthentication(t.Context(), oidcAuth("foo@example.com"))
+
+		var called bool
+		handler := func(srv any, stream grpc.ServerStream) error {
+			called = true
+			return nil
+		}
+
+		err := EmailMatchingStreamInterceptor(logger, rgxs, WithServerSkipsAuthentication(srv))(srv, &mockStream{ctx: ctx}, &grpc.StreamServerInfo{}, handler)
+		require.NoError(t, err)
+		assert.True(t, called)
+	})
+}
