@@ -181,7 +181,8 @@
           "additionalProperties": false,
           "properties": {
             "domain": {
-              "type": "string"
+              "type": "string",
+              "description": "Domain on which to register session cookies. If empty, session cookies are host-only."
             },
             "secure": {
               "type": "boolean"
@@ -753,6 +754,15 @@
               "type": "boolean",
               "default": true
             }
+          }
+        },
+        "evaluation_context_fields": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
           }
         },
         "local": {

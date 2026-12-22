@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -1364,4 +1365,192 @@ func Test_Server_Revoke_StorageError(t *testing.T) {
 	st, ok := status.FromError(err)
 	require.True(t, ok)
 	assert.Equal(t, codes.Internal, st.Code())
+}
+
+func Test_Server_Callback_EmailMatches(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		claims       map[string]any
+		emailMatches []string
+		allowed      bool
+	}{
+		{name: "no patterns configured", allowed: true},
+		{name: "email matches pattern", emailMatches: []string{"^.*@flipt.io$"}, allowed: true},
+		{name: "email matches one of many patterns", emailMatches: []string{"^.*@example.com$", "^mark@flipt.io$"}, allowed: true},
+		{name: "email does not match pattern", emailMatches: []string{"^.*@example.com$"}, allowed: false},
+		{
+			name:         "verified email matches pattern",
+			claims:       map[string]any{"email": "mark@flipt.io", "email_verified": true},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      true,
+		},
+		{
+			name:         "unverified email matches pattern",
+			claims:       map[string]any{"email": "mark@flipt.io", "email_verified": false},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      false,
+		},
+		{
+			name:    "unverified email without patterns configured",
+			claims:  map[string]any{"email": "mark@flipt.io", "email_verified": false},
+			allowed: true,
+		},
+		{
+			name:         "email not provided",
+			claims:       map[string]any{"name": "Mark Phelps"},
+			emailMatches: []string{"^.*@flipt.io$"},
+			allowed:      false,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var (
+				router        = chi.NewRouter()
+				httpServer    = httptest.NewServer(router)
+				clientAddress = strings.Replace(httpServer.URL, "127.0.0.1", "localhost", 1)
+
+				id, secret = "client_id", "client_secret"
+				nonce      = "static"
+
+				logger = zaptest.NewLogger(t)
+				ctx    = t.Context()
+			)
+			t.Cleanup(httpServer.Close)
+
+			claims := tt.claims
+			if claims == nil {
+				claims = map[string]any{"email": "mark@flipt.io"}
+			}
+
+			priv, err := rsa.GenerateKey(rand.Reader, 2048)
+			require.NoError(t, err)
+
+			tp := oidc.StartTestProvider(t, oidc.WithNoTLS(), oidc.WithTestDefaults(&oidc.TestProviderDefaults{
+				SubjectInfo: map[string]*oidc.TestSubject{
+					"mark": {
+						Password:     "phelps",
+						CustomClaims: claims,
+					},
+				},
+				SigningKey: &oidc.TestSigningKey{
+					PrivKey: priv,
+					PubKey:  priv.Public(),
+					Alg:     oidc.RS256,
+				},
+				AllowedRedirectURIs: []string{
+					fmt.Sprintf("%s/auth/v1/method/oidc/google/callback", clientAddress),
+				},
+				ClientID:      &id,
+				ClientSecret:  &secret,
+				ExpectedNonce: &nonce,
+			}))
+			t.Cleanup(func() { tp.Stop() })
+
+			authConfig := config.AuthenticationConfig{
+				Session: config.AuthenticationSessionConfig{
+					Domain:        "localhost",
+					TokenLifetime: 1 * time.Hour,
+					StateLifetime: 10 * time.Minute,
+				},
+				Methods: config.AuthenticationMethodsConfig{
+					OIDC: config.AuthenticationMethod[config.AuthenticationMethodOIDCConfig]{
+						Enabled: true,
+						Method: config.AuthenticationMethodOIDCConfig{
+							EmailMatches: tt.emailMatches,
+							Providers: map[string]config.AuthenticationMethodOIDCProvider{
+								"google": {
+									IssuerURL:       tp.Addr(),
+									ClientID:        id,
+									ClientSecret:    secret,
+									RedirectAddress: clientAddress,
+								},
+							},
+						},
+					},
+				},
+			}
+
+			rgxs := make([]*regexp.Regexp, 0, len(tt.emailMatches))
+			for _, em := range tt.emailMatches {
+				rgxs = append(rgxs, regexp.MustCompile(em))
+			}
+
+			server := oidctesting.StartHTTPServer(t, ctx, logger, authConfig, router,
+				authoidc.WithNonceGenerator(func() string { return nonce }),
+				authoidc.WithEmailMatches(rgxs),
+			)
+			t.Cleanup(func() { _ = server.Stop() })
+
+			jar, err := cookiejar.New(&cookiejar.Options{})
+			require.NoError(t, err)
+
+			client := &http.Client{
+				CheckRedirect: func(*http.Request, []*http.Request) error {
+					return http.ErrUseLastResponse
+				},
+				Jar: jar,
+			}
+
+			// obtain the authorize URL (sets the state cookie)
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientAddress+"/auth/v1/method/oidc/google/authorize", nil)
+			require.NoError(t, err)
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			body, err := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+
+			var authorize auth.AuthorizeURLResponse
+			require.NoError(t, protojson.Unmarshal(body, &authorize))
+
+			// log in with the provider
+			req, err = http.NewRequestWithContext(ctx, http.MethodGet, authorize.AuthorizeUrl, nil)
+			require.NoError(t, err)
+			resp, err = client.Do(req)
+			require.NoError(t, err)
+			values, err := parseLoginFormHiddenValues(resp.Body)
+			resp.Body.Close()
+			require.NoError(t, err)
+
+			values.Set("uname", "mark")
+			values.Set("psw", "phelps")
+
+			req, err = http.NewRequestWithContext(ctx, http.MethodPost, tp.Addr()+"/login", strings.NewReader(values.Encode()))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			resp, err = client.Do(req)
+			require.NoError(t, err)
+			resp.Body.Close()
+			require.Equal(t, http.StatusFound, resp.StatusCode)
+
+			// callback into flipt
+			req, err = http.NewRequestWithContext(ctx, http.MethodGet, resp.Header.Get("Location"), nil)
+			require.NoError(t, err)
+			resp, err = client.Do(req)
+			require.NoError(t, err)
+			resp.Body.Close()
+
+			var tokenCookieSet bool
+			for _, c := range resp.Cookies() {
+				if c.Name == "flipt_client_token" && c.Value != "" {
+					tokenCookieSet = true
+				}
+			}
+
+			stored, err := server.GRPCServer.Store.ListAuthentications(ctx, &storage.ListRequest[storageauth.ListAuthenticationsPredicate]{})
+			require.NoError(t, err)
+
+			if tt.allowed {
+				assert.Equal(t, http.StatusFound, resp.StatusCode)
+				assert.True(t, tokenCookieSet, "expected client token cookie to be set")
+				require.Len(t, stored.Results, 1)
+				assert.Equal(t, claims["email"], stored.Results[0].Metadata["io.flipt.auth.oidc.email"])
+				return
+			}
+
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+			assert.False(t, tokenCookieSet, "expected no client token cookie")
+			assert.Empty(t, stored.Results, "expected no authentication to be created")
+		})
+	}
 }

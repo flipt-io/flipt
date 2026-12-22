@@ -171,6 +171,7 @@ JsonPath: string
 			evaluation: bool | *true
 			ofrep:      bool | *true
 		}
+		evaluation_context_fields?: [...string]
 		local?: {
 			policy?: {
 				poll_interval: =~#duration | *"5m"

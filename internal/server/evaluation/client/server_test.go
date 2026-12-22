@@ -39,18 +39,76 @@ func (m *mockStream) Send(snap *rpcevaluation.EvaluationNamespaceSnapshot) error
 	return m.Called(snap).Error(0)
 }
 
-func TestNewServerAndSkipsAuthorization(t *testing.T) {
-	var (
-		logger = zaptest.NewLogger(t)
-		store  = &environments.EnvironmentStore{}
-		s      = NewServer(logger, store)
-	)
+func TestServer_SkipsAuthorization(t *testing.T) {
+	tests := []struct {
+		name       string
+		authz      bool
+		ofrepAuthz bool
+		md         metadata.MD
+		peer       *peer.Peer
+		expected   bool
+	}{
+		{
+			name:     "authorization disabled",
+			expected: true,
+		},
+		{
+			name:     "authorization enabled",
+			authz:    true,
+			expected: false,
+		},
+		{
+			name:       "ofrep stream marker and ofrep authorization disabled",
+			authz:      true,
+			ofrepAuthz: false,
+			md:         metadata.Pairs(common.HeaderFliptOFREPStream, "true"),
+			peer:       &peer.Peer{Addr: testInprocAddr{}},
+			expected:   true,
+		},
+		{
+			name:       "ofrep stream marker and ofrep authorization enabled",
+			authz:      false,
+			ofrepAuthz: true,
+			md:         metadata.Pairs(common.HeaderFliptOFREPStream, "true"),
+			peer:       &peer.Peer{Addr: testInprocAddr{}},
+			expected:   false,
+		},
+		{
+			name:       "ofrep stream marker without inproc peer uses evaluation authorization",
+			authz:      true,
+			ofrepAuthz: false,
+			md:         metadata.Pairs(common.HeaderFliptOFREPStream, "true"),
+			peer:       &peer.Peer{Addr: &net.TCPAddr{IP: net.IPv4(1, 2, 3, 4), Port: 9000}},
+			expected:   false,
+		},
+		{
+			name:       "no ofrep stream marker uses evaluation authorization",
+			authz:      true,
+			ofrepAuthz: false,
+			expected:   false,
+		},
+	}
 
-	assert.NotNil(t, s)
-	assert.True(t, s.SkipsAuthorization(t.Context()))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logger := zaptest.NewLogger(t)
+			s := NewServer(logger, nil,
+				WithAuthorizationEnabled(tt.authz),
+				WithOFREPStreamAuthorizationEnabled(tt.ofrepAuthz),
+			)
+			require.NotNil(t, s)
 
-	s = NewServer(logger, store, WithAuthorizationEnabled(true))
-	assert.False(t, s.SkipsAuthorization(t.Context()))
+			ctx := t.Context()
+			if tt.md != nil {
+				ctx = metadata.NewIncomingContext(ctx, tt.md)
+			}
+			if tt.peer != nil {
+				ctx = peer.NewContext(ctx, tt.peer)
+			}
+
+			assert.Equal(t, tt.expected, s.SkipsAuthorization(ctx))
+		})
+	}
 }
 
 type testInprocAddr struct{}

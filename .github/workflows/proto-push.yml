@@ -27,11 +27,16 @@ jobs:
           lint: true
 
       - uses: bufbuild/buf-action@v1
+        # buf-action does not expand shell variables, so use expressions.
+        # buf.yaml is a multi-module workspace, so compare only rpc/v2.
+        env:
+          AGAINST_REPO: https://github.com/${{ github.repository }}.git
+          AGAINST_REF: branch=v2,subdir=rpc/v2
         with:
           version: 1.71.0
           input: "rpc/v2"
           breaking: true
-          breaking_against: "https://github.com/${GITHUB_REPOSITORY}.git#branch=v2"
+          breaking_against: "${{ env.AGAINST_REPO }}#${{ env.AGAINST_REF }}"
 
       - uses: bufbuild/buf-action@v1
         with:

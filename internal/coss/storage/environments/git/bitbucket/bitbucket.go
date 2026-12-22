@@ -141,11 +141,11 @@ func (s *SCM) Propose(ctx context.Context, req git.ProposalRequest) (*environmen
 	pr, err := s.prs.Create(&bitbucket.PullRequestsOptions{
 		Owner:             s.owner,
 		RepoSlug:          s.repository,
-		Title:             title,
-		Description:       req.Body,
+		Title:             new(title),
+		Description:       new(req.Body),
 		SourceBranch:      req.Head,
 		DestinationBranch: req.Base,
-		CloseSourceBranch: false, // Keep source branch by default
+		CloseSourceBranch: new(false), // Keep source branch by default
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create pull request: %w", err)

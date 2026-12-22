@@ -136,14 +136,14 @@ func TestSCM_Propose(t *testing.T) {
 				assert.Equal(t, "testrepo", po.RepoSlug)
 				assert.Equal(t, tt.request.Base, po.DestinationBranch)
 				assert.Equal(t, tt.request.Head, po.SourceBranch)
-				assert.Equal(t, tt.request.Body, po.Description)
+				assert.Equal(t, new(tt.request.Body), po.Description)
 
 				// Check title - should have [DRAFT] prefix if draft
 				expectedTitle := tt.request.Title
 				if tt.request.Draft {
 					expectedTitle = "[DRAFT] " + tt.request.Title
 				}
-				assert.Equal(t, expectedTitle, po.Title)
+				assert.Equal(t, new(expectedTitle), po.Title)
 
 				return true
 			})).Return(tt.mockResp, tt.mockErr)

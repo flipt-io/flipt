@@ -47,10 +47,6 @@ const VariantForm = forwardRef((props: VariantFormProps, ref: any) => {
 
   return (
     <Formik
-      validateOnChange
-      validate={(values: IVariant) => {
-        !isNew && handleSubmit(values);
-      }}
       initialValues={{
         key: variant?.key || '',
         name: variant?.name || '',
@@ -139,20 +135,20 @@ const VariantForm = forwardRef((props: VariantFormProps, ref: any) => {
               <div className="space-y-1 px-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:space-y-0 sm:px-6 sm:py-5">
                 <div>
                   <label
-                    htmlFor="description"
+                    htmlFor="variant-description"
                     className="block text-sm font-medium text-gray-900 dark:text-gray-100 sm:mt-px sm:pt-2"
                   >
                     Description
                   </label>
                   <span
                     className="text-xs text-gray-400 dark:text-gray-500"
-                    id="description-optional"
+                    id="variant-description-optional"
                   >
                     Optional
                   </span>
                 </div>
                 <div className="sm:col-span-2">
-                  <Input name="description" id="description" />
+                  <Input name="description" id="variant-description" />
                 </div>
               </div>
               <div className="space-y-1 px-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:space-y-0 sm:px-6 sm:py-5">

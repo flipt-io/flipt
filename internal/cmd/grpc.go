@@ -347,7 +347,13 @@ func NewGRPCServer(
 		return nil, fmt.Errorf("building environments server: %w", err)
 	}
 
-	clientevalsrv := serverclientevaluation.NewServer(logger, environmentStore, serverclientevaluation.WithSkipOFREPAuthn(cfg.Authentication.Exclude.OFREP), serverclientevaluation.WithAuthorizationEnabled(cfg.Authorization.Required && !cfg.Authorization.Exclude.Evaluation))
+	clientevalsrv := serverclientevaluation.NewServer(
+		logger,
+		environmentStore,
+		serverclientevaluation.WithSkipOFREPAuthn(cfg.Authentication.Exclude.OFREP),
+		serverclientevaluation.WithAuthorizationEnabled(cfg.Authorization.Required && !cfg.Authorization.Exclude.Evaluation),
+		serverclientevaluation.WithOFREPStreamAuthorizationEnabled(cfg.Authorization.Required && !cfg.Authorization.Exclude.OFREP),
+	)
 
 	var (
 		// authnOpts is a slice of options that will be passed to the authentication service.
@@ -446,6 +452,7 @@ func NewGRPCServer(
 	if cfg.Authorization.Required {
 		authzOpts := []containers.Option[authzmiddlewaregrpc.InterceptorOptions]{
 			authzmiddlewaregrpc.WithServerSkipsAuthorization(healthsrv),
+			authzmiddlewaregrpc.WithEvaluationContextFields(cfg.Authorization.EvaluationContextFields),
 		}
 
 		// Authorization requires an authentication to evaluate policy against.

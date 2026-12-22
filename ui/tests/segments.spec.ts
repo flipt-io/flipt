@@ -61,6 +61,17 @@ test.describe('Segments', () => {
         page.getByText('Successfully updated segment').last()
       ).toBeVisible();
     });
+
+    await test.step('cancel constraint value edit', async () => {
+      await page.getByText('foo', { exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit Constraint' });
+      await dialog.getByLabel('Value').fill('discarded');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await page.getByText('foo', { exact: true }).click();
+      await expect(dialog.getByLabel('Value')).toHaveValue('bar');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+    });
   });
 
   test('can copy segment to new namespace', async ({ page }) => {

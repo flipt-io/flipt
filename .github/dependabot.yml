@@ -113,6 +113,9 @@ updates:
       - "github_actions"
       # kodiak `merge.automerge_label`
       - "automerge"
+    ignore:
+      # Runs with secrets on untrusted input: bump by hand, never by automerge.
+      - dependency-name: "flipt-io/agents*"
     groups:
       github-actions:
         patterns: ["*"]
