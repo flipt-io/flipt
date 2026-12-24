@@ -22,7 +22,10 @@ log:
 # repository-level templates in flipt.yaml.
 # templates:
 #   # Template for commit messages when updating flags via the UI.
-#   # Available variables: .Changes (array), .Environment (config)
+#   # Available variables: .Changes (array), .Environment (config).
+#   # Each change exposes .Verb, .Resource and .Value. .Value is the resource the
+#   # change wrote (flipt.core.Flag, flipt.core.Segment or environments.Namespace),
+#   # e.g. {{ (index .Changes 0).Value.Enabled }}, and is nil for deletes.
 #   commit_message: |
 #     {{- if eq (len .Changes) 1 }}
 #     {{- (index .Changes 0) }} [skip ci]

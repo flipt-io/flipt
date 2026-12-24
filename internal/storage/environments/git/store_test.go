@@ -28,9 +28,11 @@ import (
 	"go.flipt.io/flipt/internal/storage/environments/fs"
 	storagefs "go.flipt.io/flipt/internal/storage/fs"
 	storagegit "go.flipt.io/flipt/internal/storage/git"
+	core "go.flipt.io/flipt/rpc/flipt/core"
 	rpcenvironments "go.flipt.io/flipt/rpc/v2/environments"
 	rpcevaluation "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap/zaptest"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 func Test_Environment_messageForChanges(t *testing.T) {
@@ -104,6 +106,39 @@ delete segment default/someSegment`,
         {{- end }}
         {{- end }}`)),
 			expectedMessage: `feat(flipt/production): update flag default/some-flag`,
+		},
+		{
+			name: "change value is available to the template",
+			changes: []storagefs.Change{
+				{
+					Verb: storagefs.VerbUpdate,
+					Resource: storagefs.Resource{
+						Type:      environments.NewResourceType("flipt.core", "Flag"),
+						Namespace: "production",
+						Key:       "my-flag",
+					},
+					Value: &core.Flag{Key: "my-flag", Enabled: true},
+				},
+			},
+			tmpl: template.Must(template.New("commitMessage").Parse(
+				`{{- with index .Changes 0 }}{{ .Verb }} {{ .Resource }} (enabled: {{ .Value.Enabled }}){{ end }}`)),
+			expectedMessage: `update flag production/my-flag (enabled: true)`,
+		},
+		{
+			name: "change without a value still renders",
+			changes: []storagefs.Change{
+				{
+					Verb: storagefs.VerbDelete,
+					Resource: storagefs.Resource{
+						Type:      environments.NewResourceType("flipt.core", "Segment"),
+						Namespace: "production",
+						Key:       "some-segment",
+					},
+				},
+			},
+			tmpl: template.Must(template.New("commitMessage").Parse(
+				`{{- with index .Changes 0 }}{{ .Verb }} {{ .Resource }} (value: {{ .Value }}){{ end }}`)),
+			expectedMessage: `delete segment production/some-segment (value: <nil>)`,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -846,6 +881,7 @@ func Test_store_UpdateResource_and_DeleteResource(t *testing.T) {
 	assert.Len(t, st.changes, 1)
 	assert.Equal(t, storagefs.VerbUpdate, st.changes[0].Verb)
 	assert.Equal(t, "bar", st.changes[0].Resource.Key)
+	assert.Nil(t, st.changes[0].Value, "a resource without a payload has no decoded value")
 
 	// Test DeleteResource
 	rs.putCalled = false // reset
@@ -857,6 +893,47 @@ func Test_store_UpdateResource_and_DeleteResource(t *testing.T) {
 	assert.Len(t, st.changes, 1)
 	assert.Equal(t, storagefs.VerbDelete, st.changes[0].Verb)
 	assert.Equal(t, "baz", st.changes[0].Resource.Key)
+	assert.Nil(t, st.changes[0].Value)
+}
+
+func Test_store_UpdateResource_records_the_decoded_payload(t *testing.T) {
+	ctx := t.Context()
+	rs := &testResourceStorage{}
+	st := &store{
+		typ:    rs.ResourceType(),
+		rstore: rs,
+		fs:     nil, // not used in mock
+	}
+
+	payload, err := anypb.New(&core.Flag{Key: "my-flag", Enabled: true})
+	require.NoError(t, err)
+
+	err = st.UpdateResource(ctx, &rpcenvironments.Resource{
+		NamespaceKey: "default",
+		Key:          "my-flag",
+		Payload:      payload,
+	})
+	require.NoError(t, err)
+	require.Len(t, st.changes, 1)
+
+	flag, ok := st.changes[0].Value.(*core.Flag)
+	require.True(t, ok, "the change value is the decoded payload")
+	assert.True(t, flag.Enabled)
+
+	t.Run("an undecodable payload is dropped instead of failing the write", func(t *testing.T) {
+		rs.putCalled = false
+		st.changes = nil
+
+		err := st.UpdateResource(ctx, &rpcenvironments.Resource{
+			NamespaceKey: "default",
+			Key:          "broken",
+			Payload:      &anypb.Any{TypeUrl: "type.googleapis.com/flipt.core.Flag", Value: []byte("not protobuf")},
+		})
+		require.NoError(t, err, "the resource write must still succeed")
+		assert.True(t, rs.putCalled)
+		require.Len(t, st.changes, 1)
+		assert.Nil(t, st.changes[0].Value)
+	})
 }
 
 func Test_store_ListResources(t *testing.T) {

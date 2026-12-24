@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	"go.flipt.io/flipt/internal/server/environments"
 )
 
@@ -18,6 +20,10 @@ const (
 type Change struct {
 	Verb     Verb
 	Resource Resource
+	// Value is the resource as written by the change, e.g. the *flipt.core.Flag
+	// whose enabled state a commit message template may want to describe. It is
+	// nil for deletes and unreadable payloads.
+	Value proto.Message
 }
 
 func (c Change) String() string {
