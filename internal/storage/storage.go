@@ -40,12 +40,13 @@ type EvaluationSegment struct {
 	Constraints []EvaluationConstraint `json:"constraints,omitempty"`
 }
 
-// NewEvaluationSegment constructs an EvaluationSegment and prepares all
-// constraints for evaluation. This is the only way to build a segment
-// whose constraints are guaranteed ready for matching.
+// NewEvaluationSegment constructs an EvaluationSegment and prepares its
+// constraints for evaluation on a best-effort basis.
 //
-// The segment is returned even when some constraints are malformed. Those
-// are left unprepared, so they never match, and their errors are joined.
+// The segment is always returned, also when the error is non-nil: the error
+// joins the constraints that are malformed, which are left unprepared and never
+// match. Callers must keep the segment, as dropping it from a rule or rollout
+// removes a condition and makes it match more requests.
 func NewEvaluationSegment(segmentKey string, matchType core.MatchType, constraints []EvaluationConstraint) (*EvaluationSegment, error) {
 	var err error
 	for i := range constraints {

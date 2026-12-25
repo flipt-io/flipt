@@ -12,6 +12,7 @@ import (
 	"go.flipt.io/flipt/internal/storage"
 	storagefs "go.flipt.io/flipt/internal/storage/fs"
 	rpcevaluation "go.flipt.io/flipt/rpc/flipt/evaluation"
+	rpcevaluationv2 "go.flipt.io/flipt/rpc/v2/evaluation"
 	"go.uber.org/zap/zaptest"
 )
 
@@ -59,11 +60,14 @@ segments:
 
 	for _, tt := range []struct {
 		name, typ, operator, value string
+		// spend is the context value, valid for the constraint type so that only
+		// the constraint value is malformed
+		spend string
 	}{
-		{"number", "NUMBER_COMPARISON_TYPE", "gte", "1,000"},
-		{"number set", "NUMBER_COMPARISON_TYPE", "isnotoneof", "1, 2"},
-		{"string set", "STRING_COMPARISON_TYPE", "isnotoneof", "a,b"},
-		{"datetime", "DATETIME_COMPARISON_TYPE", "gte", "01/02/2026"},
+		{"number", "NUMBER_COMPARISON_TYPE", "gte", "1,000", "2000"},
+		{"number set", "NUMBER_COMPARISON_TYPE", "isnotoneof", "1, 2", "3"},
+		{"string set", "STRING_COMPARISON_TYPE", "isnotoneof", "a,b", "c"},
+		{"datetime", "DATETIME_COMPARISON_TYPE", "gte", "01/02/2026", "2026-01-03"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var (
@@ -84,7 +88,7 @@ segments:
 						NamespaceKey: "default",
 						FlagKey:      key,
 						EntityId:     "entity",
-						Context:      map[string]string{"spend": "1"},
+						Context:      map[string]string{"spend": tt.spend},
 					}
 				}
 			)
@@ -105,18 +109,27 @@ segments:
 			require.NoError(t, err)
 			assert.False(t, boolean.Enabled)
 
-			// client-side SDKs must also see the segment in the rule and rollout
+			// client-side SDKs must also see the segment in the rule and rollout,
+			// with the constraint value as written: they parse it themselves
 			ns, err := snap.EvaluationNamespaceSnapshot(t.Context(), "default")
 			require.NoError(t, err)
 
+			flags := map[string]*rpcevaluationv2.EvaluationFlag{}
 			for _, f := range ns.Flags {
-				switch f.Key {
-				case "variant":
-					assert.Len(t, f.Rules[0].Segments, 2)
-				case "boolean":
-					assert.Len(t, f.Rollouts[0].GetSegment().Segments, 1)
-				}
+				flags[f.Key] = f
 			}
+
+			require.Contains(t, flags, "variant")
+			require.Len(t, flags["variant"].Rules, 1)
+			assert.Len(t, flags["variant"].Rules[0].Segments, 2)
+
+			require.Contains(t, flags, "boolean")
+			require.Len(t, flags["boolean"].Rollouts, 1)
+
+			segments := flags["boolean"].Rollouts[0].GetSegment().GetSegments()
+			require.Len(t, segments, 1)
+			require.Len(t, segments[0].Constraints, 1)
+			assert.Equal(t, tt.value, segments[0].Constraints[0].Value)
 		})
 	}
 }
