@@ -24,9 +24,9 @@ jobs:
       - name: Run Unit Tests
         uses: dagger/dagger-for-github@v7
         with:
-          verb: call
+          verb: api
           version: ${{ steps.mise_versions.outputs.dagger }}
-          args: test --source . unit export --path coverage.txt
+          args: call test --source . unit export --path coverage.txt
 
       - name: Upload Coverage
         uses: codecov/codecov-action@v5.5.5
@@ -88,6 +88,6 @@ jobs:
       - name: Run Migration Tests
         uses: dagger/dagger-for-github@v7
         with:
-          verb: call
+          verb: api
           version: ${{ steps.mise_versions.outputs.dagger }}
-          args: test --source . migration
+          args: call test --source . migration

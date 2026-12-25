@@ -65,7 +65,7 @@ type Test struct {
 }
 
 // Execute test specific by subcommand
-// see all available subcommands with dagger call test --help
+// see all available subcommands with dagger api call test --help
 func (f *Flipt) Test(ctx context.Context, source *dagger.Directory) (*Test, error) {
 	flipt, err := f.Build(ctx, source)
 	if err != nil {
