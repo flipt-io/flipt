@@ -25,9 +25,9 @@ jobs:
       - name: Run CLI Tests
         uses: dagger/dagger-for-github@v7
         with:
-          verb: call
+          verb: api
           version: ${{ steps.mise_versions.outputs.dagger }}
-          args: test --source . cli
+          args: call test --source . cli
 
   test:
     name: Integration Tests
@@ -68,9 +68,9 @@ jobs:
       - name: Run Integration Tests
         uses: dagger/dagger-for-github@v7
         with:
-          verb: call
+          verb: api
           version: ${{ steps.mise_versions.outputs.dagger }}
-          args: test --source . integration --cases ${{ matrix.test }}
+          args: call test --source . integration --cases ${{ matrix.test }}
 
       - name: Upload Flipt Service Logs
         uses: actions/upload-artifact@v4
@@ -91,6 +91,6 @@ jobs:
       - name: Run UI Tests
         uses: dagger/dagger-for-github@v7
         with:
-          verb: call
+          verb: api
           version: ${{ steps.mise_versions.outputs.dagger }}
-          args: test --source . ui
+          args: call test --source . ui
