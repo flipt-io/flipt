@@ -1,9 +1,10 @@
 [tools]
+# Keep golangci-lint before go so a go-installed copy cannot shadow the pinned tool.
+golangci-lint = { version = "2.16.0", lazy = true }
 go = "1.27"
 node = "24"
-golangci-lint = { version = "2.15.0", lazy = true }
 buf = { version = "1.72.0", lazy = true }
-dagger = { version = "0.21.12", lazy = true }
+dagger = { version = "1.0.0", lazy = true }
 
 [tasks.bootstrap]
 description = "Install required development tools"
@@ -317,7 +318,7 @@ description = "Run a Dagger integration test by name (e.g. mise di signing/azure
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-dagger call test --source . integration --cases="$*"
+dagger api call test --source . integration --cases="$*"
 """
 
 [tasks."go:generate"]

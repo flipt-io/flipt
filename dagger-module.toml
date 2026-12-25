@@ -1,0 +1,8 @@
+name = "flipt"
+engineVersion = "v1.0.0"
+include = ["errors", "rpc", "sdk", "!.git", "!.github", "!bin", "!ui/node_modules"]
+source = "build"
+disableDefaultFunctionCaching = true
+
+[runtime]
+source = "go"

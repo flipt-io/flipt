@@ -113,7 +113,7 @@ type Test struct {
 }
 
 // Execute test specific by subcommand
-// see all available subcommands with dagger call test --help
+// see all available subcommands with dagger api call test --help
 func (f *Flipt) Test(
 	ctx context.Context,
 	source *dagger.Directory,
