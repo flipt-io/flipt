@@ -19,7 +19,7 @@ func NewClient(cfg config.Config) (goredis.UniversalClient, error) {
 
 	if redisCfg.RequireTLS {
 		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-		tlsConfig.InsecureSkipVerify = redisCfg.InsecureSkipTLS
+		tlsConfig.InsecureSkipVerify = redisCfg.InsecureSkipTLS //nolint:gosec
 
 		caBundle, err := caBundle(redisCfg)
 		if err != nil {

@@ -41,14 +41,14 @@ These tests verify that:
 
 ```bash
 # From project root
-dagger call test --source=. integration
+dagger api call test --source=. integration
 ```
 
 ### Run Only Signing Tests
 
 ```bash
 # From project root
-dagger call test --source=. integration --cases signing
+dagger api call test --source=. integration --cases signing
 ```
 
 ## Test Configuration
