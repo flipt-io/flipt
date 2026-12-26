@@ -1,6 +1,11 @@
+import { FlagType } from '~/types/Flag';
+import { IRule } from '~/types/Rule';
+import { IVariant } from '~/types/Variant';
+
 import {
   addNamespaceToPath,
   canFetchUpdates,
+  isMissingDefaultVariant,
   isSafeRedirectUrl,
   stringAsKey,
   titleCase,
@@ -128,5 +133,59 @@ describe('canFetchUpdates', () => {
 
   it('should return false when session is null', () => {
     expect(canFetchUpdates(null)).toBe(false);
+  });
+});
+
+describe('isMissingDefaultVariant', () => {
+  const variants: IVariant[] = [{ key: 'value', name: '', description: '' }];
+  const rules: IRule[] = [{ segments: ['segment'], distributions: [] }];
+
+  it('should return true when variants exist without rules or a default variant', () => {
+    expect(
+      isMissingDefaultVariant({ type: FlagType.VARIANT, variants, rules: [] })
+    ).toBe(true);
+  });
+
+  it('should return true when the default variant is null', () => {
+    expect(
+      isMissingDefaultVariant({
+        type: FlagType.VARIANT,
+        variants,
+        defaultVariant: null
+      })
+    ).toBe(true);
+  });
+
+  it('should return false when a default variant is set', () => {
+    expect(
+      isMissingDefaultVariant({
+        type: FlagType.VARIANT,
+        variants,
+        rules: [],
+        defaultVariant: 'value'
+      })
+    ).toBe(false);
+  });
+
+  it('should return false when rules exist', () => {
+    expect(
+      isMissingDefaultVariant({ type: FlagType.VARIANT, variants, rules })
+    ).toBe(false);
+  });
+
+  it('should return false when there are no variants', () => {
+    expect(
+      isMissingDefaultVariant({ type: FlagType.VARIANT, variants: [] })
+    ).toBe(false);
+  });
+
+  it('should return false for boolean flags', () => {
+    expect(isMissingDefaultVariant({ type: FlagType.BOOLEAN, variants })).toBe(
+      false
+    );
+  });
+
+  it('should return false when the flag type is not selected yet', () => {
+    expect(isMissingDefaultVariant({ type: null, variants })).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { twMerge } from 'tailwind-merge';
 import { ICommand } from '~/types/Cli';
 import { ICurlOptions } from '~/types/Curl';
 import { IEnvironmentConfiguration } from '~/types/Environment';
+import { FlagType, IFlag } from '~/types/Flag';
 import { Session } from '~/types/auth/Session';
 
 import { defaultHeaders } from '~/data/api';
@@ -204,4 +205,24 @@ export function isSafeRedirectUrl(candidate: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Checks whether a variant flag can never return one of its variants.
+ *
+ * A variant flag only returns a variant when a rule matches or a default
+ * variant is set. With variants defined but neither rules nor a default
+ * variant, every evaluation comes back without a variant (and without its
+ * attachment), which is easy to miss since variants and the default rule
+ * are edited on different tabs.
+ */
+export function isMissingDefaultVariant(
+  flag: Pick<IFlag, 'variants' | 'rules' | 'defaultVariant'> & {
+    type: FlagType | null;
+  }
+): boolean {
+  if (flag.type !== FlagType.VARIANT) return false;
+  if (!flag.variants || flag.variants.length === 0) return false;
+  if (flag.rules && flag.rules.length > 0) return false;
+  return !flag.defaultVariant;
 }

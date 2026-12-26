@@ -269,6 +269,62 @@ test.describe('Flags', () => {
     await expect(page.getByText('firefox', { exact: true })).toBeVisible();
   });
 
+  test('shows a notice until a default variant is set', async ({ page }) => {
+    const notice = page.getByTestId('missing-default-variant');
+
+    await test.step('create flag without variants', async () => {
+      await page.getByRole('button', { name: 'New Flag' }).click();
+      await page.getByTestId('VARIANT_FLAG_TYPE').click();
+      await page.getByLabel('Name').fill('Missing Default');
+      await page.getByRole('switch', { name: 'Enabled' }).click();
+      await page.getByRole('button', { name: 'Create' }).click();
+      await expect(page.getByText('Successfully created flag')).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'New Variant' })
+      ).toBeVisible();
+      await expect(notice).toBeHidden();
+    });
+
+    await test.step('add variant without a default', async () => {
+      await page.getByRole('button', { name: 'New Variant' }).click();
+      await page
+        .getByRole('dialog', { name: 'New Variant' })
+        .locator('#key')
+        .fill('value');
+      await page.getByRole('button', { name: 'Add' }).click();
+      await expect(notice).toBeVisible();
+
+      // the notice does not block saving
+      await page.getByRole('button', { name: 'Update' }).click();
+      await expect(page.getByText('Successfully updated flag')).toBeVisible();
+      await page.reload();
+      await expect(notice).toBeVisible();
+    });
+
+    await test.step('set default variant from the notice', async () => {
+      await notice
+        .getByRole('button', { name: 'Set a default variant' })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Default Rule' })
+      ).toBeVisible();
+      await expect(notice).toBeVisible();
+      await expect(notice.getByRole('button')).toBeHidden();
+
+      await page.locator('#defaultVariant-select-button').click();
+      await page.getByRole('option', { name: 'value' }).click();
+      await expect(notice).toBeHidden();
+      await page.getByRole('button', { name: 'Update' }).click();
+      await expect(page.getByText('Successfully updated flag')).toBeVisible();
+    });
+
+    await test.step('notice stays hidden after reload', async () => {
+      await page.reload();
+      await expect(page.getByText('value', { exact: true })).toBeVisible();
+      await expect(notice).toBeHidden();
+    });
+  });
+
   test('can create flag with metadata', async ({ page }) => {
     await page.getByRole('button', { name: 'New Flag' }).click();
     await page.getByTestId('BOOLEAN_FLAG_TYPE').click();
