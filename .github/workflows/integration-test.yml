@@ -115,7 +115,7 @@ jobs:
       - name: Build and Push Cache
         id: build
         if: steps.cache-check.outputs.exists == 'false'
-        uses: dagger/dagger-for-github@v7
+        uses: dagger/dagger-for-github@v8
         with:
           verb: call
           version: ${{ steps.mise_versions.outputs.dagger }}
@@ -167,7 +167,7 @@ jobs:
 
       - name: Run Integration Tests with Cached Image
         if: needs.build-cache.result == 'success'
-        uses: dagger/dagger-for-github@v7
+        uses: dagger/dagger-for-github@v8
         with:
           verb: call
           version: ${{ steps.mise_versions.outputs.dagger }}
@@ -175,7 +175,7 @@ jobs:
 
       - name: Run Integration Tests without Cache (fork PRs)
         if: needs.build-cache.result == 'skipped'
-        uses: dagger/dagger-for-github@v7
+        uses: dagger/dagger-for-github@v8
         with:
           verb: call
           version: ${{ steps.mise_versions.outputs.dagger }}
@@ -225,7 +225,7 @@ jobs:
 
       - name: Run UI Tests with Cached Image
         if: needs.build-cache.result == 'success'
-        uses: dagger/dagger-for-github@v7
+        uses: dagger/dagger-for-github@v8
         with:
           verb: call
           version: ${{ steps.mise_versions.outputs.dagger }}
@@ -233,7 +233,7 @@ jobs:
 
       - name: Run UI Tests without Cache (fork PRs)
         if: needs.build-cache.result == 'skipped'
-        uses: dagger/dagger-for-github@v7
+        uses: dagger/dagger-for-github@v8
         with:
           verb: call
           version: ${{ steps.mise_versions.outputs.dagger }}
