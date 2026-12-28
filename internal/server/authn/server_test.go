@@ -205,13 +205,14 @@ func TestServer(t *testing.T) {
 			oidcSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				host := strings.TrimPrefix(oidcSrv.URL, "http://")
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]string{
+				err := json.NewEncoder(w).Encode(map[string]string{
 					"issuer":                 "http://" + host,
 					"authorization_endpoint": "http://" + host + "/auth",
 					"token_endpoint":         "http://" + host + "/token",
 					"jwks_uri":               "http://" + host + "/certs",
 					"end_session_endpoint":   "http://" + host + "/logout",
 				})
+				assert.NoError(t, err)
 			}))
 			t.Cleanup(oidcSrv.Close)
 

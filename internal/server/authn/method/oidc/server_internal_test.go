@@ -608,7 +608,8 @@ func TestServer_Revoke(t *testing.T) {
 				},
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(jwks)
+			err := json.NewEncoder(w).Encode(jwks)
+			assert.NoError(t, err)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

@@ -45,28 +45,28 @@ build/
 #### Build Commands
 
 ```bash
-dagger call build                    # Build production container
-dagger call test --source=. unit    # Run unit tests
-dagger call test --source=. ui      # Run UI tests
+dagger api call build                    # Build production container
+dagger api call test --source=. unit    # Run unit tests
+dagger api call test --source=. ui      # Run UI tests
 
 # Registry cache optimization (for CI)
-dagger call build-with-cache --source . --registry-cache ghcr.io/owner/repo-cache --cache-tag cache-key
-dagger call test-with-cache --source . --cached-image ghcr.io/owner/repo-cache:cache-key integration --cases="authn"
-dagger call check-cache-exists --image-ref ghcr.io/owner/repo-cache:cache-key
+dagger api call build-with-cache --source . --registry-cache ghcr.io/owner/repo-cache --cache-tag cache-key
+dagger api call test-with-cache --source . --cached-image ghcr.io/owner/repo-cache:cache-key integration --cases="authn"
+dagger api call check-cache-exists --image-ref ghcr.io/owner/repo-cache:cache-key
 ```
 
 #### Integration Testing
 
 ```bash
 # Run all integration tests
-dagger call test --source=. integration
+dagger api call test --source=. integration
 
 # Run specific test cases
-dagger call test --source=. integration --cases="authn"
-dagger call test --source=. integration --cases="authn authz"
+dagger api call test --source=. integration --cases="authn"
+dagger api call test --source=. integration --cases="authn authz"
 
 # Run with coverage output
-dagger call test-coverage --source=. integration-coverage --cases="snapshot"
+dagger api call test-coverage --source=. integration-coverage --cases="snapshot"
 ```
 
 ## Integration Testing Framework
@@ -106,13 +106,13 @@ Test cases are defined in `build/testing/integration.go:AllCases`:
 brew install dagger/tap/dagger
 
 # Run all tests (parallel execution)
-dagger call test --source=. integration
+dagger api call test --source=. integration
 
 # Run specific authentication tests
-dagger call test --source=. integration --cases="authn/token authn/jwt"
+dagger api call test --source=. integration --cases="authn/token authn/jwt"
 
 # Run with coverage collection
-dagger call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/coverage.out
+dagger api call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/coverage.out
 ```
 
 #### CI/CD Pipeline
@@ -248,10 +248,10 @@ mise run ui:lint      # Lint UI code
 
 ```bash
 # Run with debug logging
-dagger call test --source=. integration --cases="snapshot"
+dagger api call test --source=. integration --cases="snapshot"
 
 # Export coverage for analysis
-dagger call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/debug.out
+dagger api call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/debug.out
 ```
 
 #### Service Debugging
@@ -315,18 +315,18 @@ dagger call test-coverage --source=. integration-coverage --cases="snapshot" exp
 
 ```bash
 # Verbose test output
-dagger call test --source=. integration --cases="authn" --verbose
+dagger api call test --source=. integration --cases="authn" --verbose
 
 # Container inspection
-dagger call test --source=. base-container terminal
+dagger api call test --source=. base-container terminal
 
 # Coverage debugging
-dagger call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/debug-coverage.out
+dagger api call test-coverage --source=. integration-coverage --cases="snapshot" export --path=/tmp/debug-coverage.out
 
 # Registry cache debugging
-dagger call check-cache-exists --image-ref ghcr.io/owner/repo-cache:cache-key
+dagger api call check-cache-exists --image-ref ghcr.io/owner/repo-cache:cache-key
 docker manifest inspect ghcr.io/owner/repo-cache:cache-key
-dagger call build-with-cache --source . --registry-cache ghcr.io/owner/repo-cache --cache-tag debug-test
+dagger api call build-with-cache --source . --registry-cache ghcr.io/owner/repo-cache --cache-tag debug-test
 ```
 
 This comprehensive build and testing infrastructure ensures Flipt maintains high quality through automated testing across multiple scenarios, authentication methods, and deployment configurations.
