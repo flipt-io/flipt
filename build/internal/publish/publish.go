@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"dagger.io/dagger"
 	"github.com/docker/docker/client"
+	"go.flipt.io/build/internal/dagger"
 	"sigs.k8s.io/kind/pkg/cluster"
 	"sigs.k8s.io/kind/pkg/cluster/nodeutils"
 	"sigs.k8s.io/kind/pkg/cmd"
@@ -147,7 +147,7 @@ func local(ctx context.Context, cli *client.Client, path string, container *dagg
 	}
 	defer fi.Close()
 
-	resp, err := cli.ImageLoad(ctx, fi, false)
+	resp, err := cli.ImageLoad(ctx, fi, client.ImageLoadWithQuiet(false))
 	if err != nil {
 		return "", fmt.Errorf("local: load image: %w", err)
 	}
