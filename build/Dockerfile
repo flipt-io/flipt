@@ -1,6 +1,6 @@
 # https://goreleaser.com/docker/
 
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 
 ARG BINARY=flipt
 ARG TARGETPLATFORM
