@@ -78,7 +78,7 @@ func parseNamespace(_ context.Context, fs environmentsfs.Filesystem, namespace s
 		}
 
 		// set namespace to default if empty in document
-		if doc.Namespace.GetKey() == "" {
+		if doc.Namespace == nil || doc.Namespace.GetKey() == "" {
 			doc.Namespace = ext.DefaultNamespace
 		}
 

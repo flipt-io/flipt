@@ -453,3 +453,73 @@ namespace:
 	var notFound errors.ErrNotFound
 	require.ErrorAs(t, err, &notFound)
 }
+
+// A features file may omit `namespace`; evaluation and `flipt validate` both
+// accept it and treat the document as belonging to the default namespace.
+// The management API has to agree instead of panicking on the nil namespace
+// (#6832).
+func Test_NamespaceStorage_DocumentWithoutNamespace(t *testing.T) {
+	ctx := t.Context()
+	storage := fs.NewNamespaceStorage(zaptest.NewLogger(t))
+
+	const contents = `version: "1.6"
+flags:
+  - key: foo
+    name: Foo
+    type: BOOLEAN
+    enabled: true
+`
+	filesystem := func(t *testing.T) fs.Filesystem {
+		return fstesting.NewFilesystem(
+			t,
+			fstesting.WithDirectory("default", fstesting.WithFile("features.yaml", contents)),
+		)
+	}
+
+	t.Run("GetNamespace", func(t *testing.T) {
+		ns, err := storage.GetNamespace(ctx, filesystem(t), "default")
+		require.NoError(t, err)
+
+		assert.Equal(t, &rpcenvironments.Namespace{
+			Key:         "default",
+			Name:        "Default",
+			Description: new(""),
+			Protected:   new(true),
+		}, ns)
+	})
+
+	t.Run("ListNamespaces", func(t *testing.T) {
+		items, err := storage.ListNamespaces(ctx, filesystem(t))
+		require.NoError(t, err)
+
+		require.Len(t, items, 1)
+		assert.Equal(t, "default", items[0].Key)
+		assert.Equal(t, "Default", items[0].Name)
+	})
+
+	t.Run("PutNamespace keeps the flags of the default namespace", func(t *testing.T) {
+		fsys := filesystem(t)
+
+		require.NoError(t, storage.PutNamespace(ctx, fsys, &rpcenvironments.Namespace{
+			Key:         "default",
+			Name:        "Default",
+			Description: new("The default namespace"),
+		}))
+
+		items, err := storage.ListNamespaces(ctx, fsys)
+		require.NoError(t, err)
+		require.Len(t, items, 1)
+		assert.Equal(t, "Default", items[0].Name)
+
+		fi, err := fsys.OpenFile("default/features.yaml", os.O_RDONLY, 0o644)
+		require.NoError(t, err)
+		defer fi.Close()
+
+		data, err := io.ReadAll(fi)
+		require.NoError(t, err)
+
+		// the flag survives, and the document now names its namespace
+		assert.Contains(t, string(data), "key: foo")
+		assert.Contains(t, string(data), "key: default")
+	})
+}

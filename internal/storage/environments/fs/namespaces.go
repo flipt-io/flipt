@@ -60,8 +60,8 @@ func (s *NamespaceStorage) GetNamespace(ctx context.Context, fs Filesystem, key 
 			return nil, err
 		}
 
-		if doc.Namespace.GetKey() == key {
-			return rpcNamespaceFor(doc.Namespace), nil
+		if ns := namespaceOrDefault(doc.Namespace); ns.GetKey() == key {
+			return rpcNamespaceFor(ns), nil
 		}
 	}
 
@@ -108,9 +108,10 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 				return nil, err
 			}
 
-			defaultSeen = defaultSeen || doc.Namespace.GetKey() == defaultKey
+			ns := namespaceOrDefault(doc.Namespace)
+			defaultSeen = defaultSeen || ns.GetKey() == defaultKey
 
-			items = append(items, rpcNamespaceFor(doc.Namespace))
+			items = append(items, rpcNamespaceFor(ns))
 		}
 	}
 
@@ -175,8 +176,9 @@ func (s *NamespaceStorage) PutNamespace(ctx context.Context, fs Filesystem, ns *
 	// If we have existing documents, update the namespace in each one
 	if len(docs) > 0 {
 		for _, doc := range docs {
-			// Update namespace info if it matches the key
-			if doc.Namespace.GetKey() == ns.Key {
+			// A document that omits `namespace` belongs to the default
+			// namespace, so compare against the normalized value.
+			if namespaceOrDefault(doc.Namespace).GetKey() == ns.Key {
 				doc.Namespace = extNamespaceFor(ns)
 			}
 
@@ -234,6 +236,18 @@ func extNamespaceFor(ns *rpcenvironments.Namespace) *ext.NamespaceEmbed {
 			Description: derefOrZero(ns.Description),
 		},
 	}
+}
+
+// namespaceOrDefault resolves a document's namespace the same way snapshot
+// building does: a document that omits `namespace` belongs to the default
+// namespace rather than being invalid. Callers dereference the result, so it
+// must never be nil.
+func namespaceOrDefault(ns *ext.NamespaceEmbed) *ext.NamespaceEmbed {
+	if ns == nil {
+		return ext.DefaultNamespace
+	}
+
+	return ns
 }
 
 func rpcNamespaceFor(ns *ext.NamespaceEmbed) *rpcenvironments.Namespace {
