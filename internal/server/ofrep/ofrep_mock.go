@@ -16,10 +16,19 @@ func NewMockBridge(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockBridge {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockBridge{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -71,7 +80,7 @@ type MockBridge_OFREPFlagEvaluation_Call struct {
 // OFREPFlagEvaluation is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input EvaluationBridgeInput
-func (_e *MockBridge_Expecter) OFREPFlagEvaluation(ctx interface{}, input interface{}) *MockBridge_OFREPFlagEvaluation_Call {
+func (_e *MockBridge_Expecter) OFREPFlagEvaluation(ctx any, input any) *MockBridge_OFREPFlagEvaluation_Call {
 	return &MockBridge_OFREPFlagEvaluation_Call{Call: _e.mock.On("OFREPFlagEvaluation", ctx, input)}
 }
 

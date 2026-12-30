@@ -79,7 +79,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(time.Minute),
 				Step:  time.Minute,
 			},
-		).Return(data, promapi.Warnings{"test Warnings"}, nil)
+		).Return(data, promapi.Warnings{"test Warnings"}, nil, nil)
 
 		client := &client{
 			logger:     logger,
@@ -124,7 +124,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(time.Minute),
 				Step:  time.Minute,
 			},
-		).Return(data, promapi.Warnings{"test Warnings"}, nil)
+		).Return(data, promapi.Warnings{"test Warnings"}, nil, nil)
 
 		client := &client{
 			logger:     logger,
@@ -161,7 +161,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(time.Minute),
 				Step:  time.Minute,
 			},
-		).Return(data, nil, nil)
+		).Return(data, nil, nil, nil)
 
 		client := &client{
 			logger:     logger,
@@ -189,7 +189,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(time.Minute),
 				Step:  time.Minute,
 			},
-		).Return(&model.Scalar{}, nil, nil)
+		).Return(&model.Scalar{}, nil, nil, nil)
 
 		client := &client{
 			logger:     logger,
@@ -216,7 +216,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(time.Minute),
 				Step:  time.Minute,
 			},
-		).Return(&model.Matrix{}, nil, nil)
+		).Return(&model.Matrix{}, nil, nil, nil)
 
 		client := &client{
 			logger:     logger,
@@ -243,7 +243,7 @@ func TestGetFlagEvaluationsCount(t *testing.T) {
 				End:   to.Add(5 * time.Minute),
 				Step:  5 * time.Minute,
 			},
-		).Return(nil, nil, errors.New("failed to query"))
+		).Return(nil, nil, nil, errors.New("failed to query"))
 
 		client := &client{
 			logger:     logger,
@@ -268,9 +268,9 @@ type queryRecorder struct {
 	data  model.Value
 }
 
-func (q *queryRecorder) QueryRange(_ context.Context, query string, _ promapi.Range, _ ...promapi.Option) (model.Value, promapi.Warnings, error) {
+func (q *queryRecorder) QueryRange(_ context.Context, query string, _ promapi.Range, _ ...promapi.Option) (model.Value, promapi.Warnings, promapi.Infos, error) {
 	q.query = query
-	return q.data, nil, nil
+	return q.data, nil, nil, nil
 }
 
 // parseSelector reads the label matchers of the first selector in query,

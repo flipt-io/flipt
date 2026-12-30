@@ -17,10 +17,19 @@ func newMockdriverContext(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *mockdriverContext {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &mockdriverContext{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -73,7 +82,7 @@ type mockdriverContext_OpenConnector_Call struct {
 
 // OpenConnector is a helper method to define mock.On call
 //   - name string
-func (_e *mockdriverContext_Expecter) OpenConnector(name interface{}) *mockdriverContext_OpenConnector_Call {
+func (_e *mockdriverContext_Expecter) OpenConnector(name any) *mockdriverContext_OpenConnector_Call {
 	return &mockdriverContext_OpenConnector_Call{Call: _e.mock.On("OpenConnector", name)}
 }
 
@@ -106,10 +115,19 @@ func newMockdriverConn(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *mockdriverConn {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &mockdriverConn{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -261,7 +279,7 @@ type mockdriverConn_Connect_Call struct {
 
 // Connect is a helper method to define mock.On call
 //   - context1 context.Context
-func (_e *mockdriverConn_Expecter) Connect(context1 interface{}) *mockdriverConn_Connect_Call {
+func (_e *mockdriverConn_Expecter) Connect(context1 any) *mockdriverConn_Connect_Call {
 	return &mockdriverConn_Connect_Call{Call: _e.mock.On("Connect", context1)}
 }
 
@@ -369,7 +387,7 @@ type mockdriverConn_Prepare_Call struct {
 
 // Prepare is a helper method to define mock.On call
 //   - query string
-func (_e *mockdriverConn_Expecter) Prepare(query interface{}) *mockdriverConn_Prepare_Call {
+func (_e *mockdriverConn_Expecter) Prepare(query any) *mockdriverConn_Prepare_Call {
 	return &mockdriverConn_Prepare_Call{Call: _e.mock.On("Prepare", query)}
 }
 
