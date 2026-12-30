@@ -784,6 +784,21 @@ func TestLatestVersionString(t *testing.T) {
 	assert.Equal(t, want, got, "LatestVersionString should return %q", want)
 }
 
+func TestNamespaceEmbed_GetKeyNilSafe(t *testing.T) {
+	var ns *NamespaceEmbed
+	assert.Empty(t, ns.GetKey())
+	assert.Empty(t, (&NamespaceEmbed{}).GetKey())
+}
+
+func TestNamespaceOrDefault(t *testing.T) {
+	var ns *NamespaceEmbed
+	assert.Same(t, DefaultNamespace, NamespaceOrDefault(ns))
+	assert.Same(t, DefaultNamespace, NamespaceOrDefault(&NamespaceEmbed{}))
+
+	custom := &NamespaceEmbed{IsNamespace: NamespaceKey("production")}
+	assert.Same(t, custom, NamespaceOrDefault(custom))
+}
+
 func TestThresholdRule_ZeroPercentage_JSON(t *testing.T) {
 	tests := []struct {
 		name       string

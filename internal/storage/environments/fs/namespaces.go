@@ -60,7 +60,7 @@ func (s *NamespaceStorage) GetNamespace(ctx context.Context, fs Filesystem, key 
 			return nil, err
 		}
 
-		if ns := namespaceOrDefault(doc.Namespace); ns.GetKey() == key {
+		if ns := ext.NamespaceOrDefault(doc.Namespace); ns.GetKey() == key {
 			return rpcNamespaceFor(ns), nil
 		}
 	}
@@ -78,7 +78,7 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 
-	var defaultSeen bool
+	seen := map[string]bool{}
 	for _, info := range entries {
 		if !info.IsDir() {
 			continue
@@ -108,14 +108,17 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 				return nil, err
 			}
 
-			ns := namespaceOrDefault(doc.Namespace)
-			defaultSeen = defaultSeen || ns.GetKey() == defaultKey
+			ns := ext.NamespaceOrDefault(doc.Namespace)
+			if seen[ns.GetKey()] {
+				continue
+			}
+			seen[ns.GetKey()] = true
 
 			items = append(items, rpcNamespaceFor(ns))
 		}
 	}
 
-	if !defaultSeen {
+	if !seen[defaultKey] {
 		items = append([]*rpcenvironments.Namespace{defaultNamespace}, items...)
 	}
 
@@ -178,7 +181,7 @@ func (s *NamespaceStorage) PutNamespace(ctx context.Context, fs Filesystem, ns *
 		for _, doc := range docs {
 			// A document that omits `namespace` belongs to the default
 			// namespace, so compare against the normalized value.
-			if namespaceOrDefault(doc.Namespace).GetKey() == ns.Key {
+			if ext.NamespaceOrDefault(doc.Namespace).GetKey() == ns.Key {
 				doc.Namespace = extNamespaceFor(ns)
 			}
 
@@ -236,18 +239,6 @@ func extNamespaceFor(ns *rpcenvironments.Namespace) *ext.NamespaceEmbed {
 			Description: derefOrZero(ns.Description),
 		},
 	}
-}
-
-// namespaceOrDefault resolves a document's namespace the same way snapshot
-// building does: a document that omits `namespace` belongs to the default
-// namespace rather than being invalid. Callers dereference the result, so it
-// must never be nil.
-func namespaceOrDefault(ns *ext.NamespaceEmbed) *ext.NamespaceEmbed {
-	if ns == nil {
-		return ext.DefaultNamespace
-	}
-
-	return ns
 }
 
 func rpcNamespaceFor(ns *ext.NamespaceEmbed) *rpcenvironments.Namespace {

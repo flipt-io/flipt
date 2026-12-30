@@ -207,6 +207,28 @@ func TestFlagStorage_ListResources(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("list flags from a document without a namespace", func(t *testing.T) {
+		fsys := fstesting.NewFilesystem(
+			t,
+			fstesting.WithDirectory("default", fstesting.WithFile("features.yaml", `version: "1.6"
+flags:
+  - key: foo
+    name: Foo
+    type: BOOLEAN
+    enabled: true
+`)),
+		)
+
+		resources, err := storage.ListResources(ctx, fsys, "default")
+		require.NoError(t, err)
+		require.Len(t, resources, 1)
+		assert.Equal(t, "default", resources[0].NamespaceKey)
+
+		var flag core.Flag
+		require.NoError(t, resources[0].Payload.UnmarshalTo(&flag))
+		assert.Equal(t, "foo", flag.Key)
+	})
 }
 
 func TestFlagStorage_PutResource(t *testing.T) {

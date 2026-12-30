@@ -497,6 +497,19 @@ flags:
 		assert.Equal(t, "Default", items[0].Name)
 	})
 
+	t.Run("ListNamespaces deduplicates the default namespace", func(t *testing.T) {
+		fsys := fstesting.NewFilesystem(
+			t,
+			fstesting.WithDirectory("default", fstesting.WithFile("features.yaml", contents)),
+			fstesting.WithDirectory("legacy", fstesting.WithFile("features.yaml", contents)),
+		)
+
+		items, err := storage.ListNamespaces(ctx, fsys)
+		require.NoError(t, err)
+		require.Len(t, items, 1)
+		assert.Equal(t, "default", items[0].Key)
+	})
+
 	t.Run("PutNamespace keeps the flags of the default namespace", func(t *testing.T) {
 		fsys := filesystem(t)
 
