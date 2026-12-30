@@ -18,10 +18,19 @@ func NewMockStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -73,7 +82,7 @@ type MockStore_CountFlags_Call struct {
 // CountFlags is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
-func (_e *MockStore_Expecter) CountFlags(ctx interface{}, ns interface{}) *MockStore_CountFlags_Call {
+func (_e *MockStore_Expecter) CountFlags(ctx any, ns any) *MockStore_CountFlags_Call {
 	return &MockStore_CountFlags_Call{Call: _e.mock.On("CountFlags", ctx, ns)}
 }
 
@@ -139,7 +148,7 @@ type MockStore_CountNamespaces_Call struct {
 // CountNamespaces is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req storage.ReferenceRequest
-func (_e *MockStore_Expecter) CountNamespaces(ctx interface{}, req interface{}) *MockStore_CountNamespaces_Call {
+func (_e *MockStore_Expecter) CountNamespaces(ctx any, req any) *MockStore_CountNamespaces_Call {
 	return &MockStore_CountNamespaces_Call{Call: _e.mock.On("CountNamespaces", ctx, req)}
 }
 
@@ -205,7 +214,7 @@ type MockStore_CountRollouts_Call struct {
 // CountRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStore_Expecter) CountRollouts(ctx interface{}, flag interface{}) *MockStore_CountRollouts_Call {
+func (_e *MockStore_Expecter) CountRollouts(ctx any, flag any) *MockStore_CountRollouts_Call {
 	return &MockStore_CountRollouts_Call{Call: _e.mock.On("CountRollouts", ctx, flag)}
 }
 
@@ -271,7 +280,7 @@ type MockStore_CountRules_Call struct {
 // CountRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStore_Expecter) CountRules(ctx interface{}, flag interface{}) *MockStore_CountRules_Call {
+func (_e *MockStore_Expecter) CountRules(ctx any, flag any) *MockStore_CountRules_Call {
 	return &MockStore_CountRules_Call{Call: _e.mock.On("CountRules", ctx, flag)}
 }
 
@@ -337,7 +346,7 @@ type MockStore_CountSegments_Call struct {
 // CountSegments is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
-func (_e *MockStore_Expecter) CountSegments(ctx interface{}, ns interface{}) *MockStore_CountSegments_Call {
+func (_e *MockStore_Expecter) CountSegments(ctx any, ns any) *MockStore_CountSegments_Call {
 	return &MockStore_CountSegments_Call{Call: _e.mock.On("CountSegments", ctx, ns)}
 }
 
@@ -405,7 +414,7 @@ type MockStore_CreateConstraint_Call struct {
 // CreateConstraint is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateConstraintRequest
-func (_e *MockStore_Expecter) CreateConstraint(ctx interface{}, r interface{}) *MockStore_CreateConstraint_Call {
+func (_e *MockStore_Expecter) CreateConstraint(ctx any, r any) *MockStore_CreateConstraint_Call {
 	return &MockStore_CreateConstraint_Call{Call: _e.mock.On("CreateConstraint", ctx, r)}
 }
 
@@ -473,7 +482,7 @@ type MockStore_CreateDistribution_Call struct {
 // CreateDistribution is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateDistributionRequest
-func (_e *MockStore_Expecter) CreateDistribution(ctx interface{}, r interface{}) *MockStore_CreateDistribution_Call {
+func (_e *MockStore_Expecter) CreateDistribution(ctx any, r any) *MockStore_CreateDistribution_Call {
 	return &MockStore_CreateDistribution_Call{Call: _e.mock.On("CreateDistribution", ctx, r)}
 }
 
@@ -541,7 +550,7 @@ type MockStore_CreateFlag_Call struct {
 // CreateFlag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateFlagRequest
-func (_e *MockStore_Expecter) CreateFlag(ctx interface{}, r interface{}) *MockStore_CreateFlag_Call {
+func (_e *MockStore_Expecter) CreateFlag(ctx any, r any) *MockStore_CreateFlag_Call {
 	return &MockStore_CreateFlag_Call{Call: _e.mock.On("CreateFlag", ctx, r)}
 }
 
@@ -609,7 +618,7 @@ type MockStore_CreateNamespace_Call struct {
 // CreateNamespace is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateNamespaceRequest
-func (_e *MockStore_Expecter) CreateNamespace(ctx interface{}, r interface{}) *MockStore_CreateNamespace_Call {
+func (_e *MockStore_Expecter) CreateNamespace(ctx any, r any) *MockStore_CreateNamespace_Call {
 	return &MockStore_CreateNamespace_Call{Call: _e.mock.On("CreateNamespace", ctx, r)}
 }
 
@@ -677,7 +686,7 @@ type MockStore_CreateRollout_Call struct {
 // CreateRollout is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateRolloutRequest
-func (_e *MockStore_Expecter) CreateRollout(ctx interface{}, r interface{}) *MockStore_CreateRollout_Call {
+func (_e *MockStore_Expecter) CreateRollout(ctx any, r any) *MockStore_CreateRollout_Call {
 	return &MockStore_CreateRollout_Call{Call: _e.mock.On("CreateRollout", ctx, r)}
 }
 
@@ -745,7 +754,7 @@ type MockStore_CreateRule_Call struct {
 // CreateRule is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateRuleRequest
-func (_e *MockStore_Expecter) CreateRule(ctx interface{}, r interface{}) *MockStore_CreateRule_Call {
+func (_e *MockStore_Expecter) CreateRule(ctx any, r any) *MockStore_CreateRule_Call {
 	return &MockStore_CreateRule_Call{Call: _e.mock.On("CreateRule", ctx, r)}
 }
 
@@ -813,7 +822,7 @@ type MockStore_CreateSegment_Call struct {
 // CreateSegment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateSegmentRequest
-func (_e *MockStore_Expecter) CreateSegment(ctx interface{}, r interface{}) *MockStore_CreateSegment_Call {
+func (_e *MockStore_Expecter) CreateSegment(ctx any, r any) *MockStore_CreateSegment_Call {
 	return &MockStore_CreateSegment_Call{Call: _e.mock.On("CreateSegment", ctx, r)}
 }
 
@@ -881,7 +890,7 @@ type MockStore_CreateVariant_Call struct {
 // CreateVariant is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.CreateVariantRequest
-func (_e *MockStore_Expecter) CreateVariant(ctx interface{}, r interface{}) *MockStore_CreateVariant_Call {
+func (_e *MockStore_Expecter) CreateVariant(ctx any, r any) *MockStore_CreateVariant_Call {
 	return &MockStore_CreateVariant_Call{Call: _e.mock.On("CreateVariant", ctx, r)}
 }
 
@@ -938,7 +947,7 @@ type MockStore_DeleteConstraint_Call struct {
 // DeleteConstraint is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteConstraintRequest
-func (_e *MockStore_Expecter) DeleteConstraint(ctx interface{}, r interface{}) *MockStore_DeleteConstraint_Call {
+func (_e *MockStore_Expecter) DeleteConstraint(ctx any, r any) *MockStore_DeleteConstraint_Call {
 	return &MockStore_DeleteConstraint_Call{Call: _e.mock.On("DeleteConstraint", ctx, r)}
 }
 
@@ -995,7 +1004,7 @@ type MockStore_DeleteDistribution_Call struct {
 // DeleteDistribution is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteDistributionRequest
-func (_e *MockStore_Expecter) DeleteDistribution(ctx interface{}, r interface{}) *MockStore_DeleteDistribution_Call {
+func (_e *MockStore_Expecter) DeleteDistribution(ctx any, r any) *MockStore_DeleteDistribution_Call {
 	return &MockStore_DeleteDistribution_Call{Call: _e.mock.On("DeleteDistribution", ctx, r)}
 }
 
@@ -1052,7 +1061,7 @@ type MockStore_DeleteFlag_Call struct {
 // DeleteFlag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteFlagRequest
-func (_e *MockStore_Expecter) DeleteFlag(ctx interface{}, r interface{}) *MockStore_DeleteFlag_Call {
+func (_e *MockStore_Expecter) DeleteFlag(ctx any, r any) *MockStore_DeleteFlag_Call {
 	return &MockStore_DeleteFlag_Call{Call: _e.mock.On("DeleteFlag", ctx, r)}
 }
 
@@ -1109,7 +1118,7 @@ type MockStore_DeleteNamespace_Call struct {
 // DeleteNamespace is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteNamespaceRequest
-func (_e *MockStore_Expecter) DeleteNamespace(ctx interface{}, r interface{}) *MockStore_DeleteNamespace_Call {
+func (_e *MockStore_Expecter) DeleteNamespace(ctx any, r any) *MockStore_DeleteNamespace_Call {
 	return &MockStore_DeleteNamespace_Call{Call: _e.mock.On("DeleteNamespace", ctx, r)}
 }
 
@@ -1166,7 +1175,7 @@ type MockStore_DeleteRollout_Call struct {
 // DeleteRollout is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteRolloutRequest
-func (_e *MockStore_Expecter) DeleteRollout(ctx interface{}, r interface{}) *MockStore_DeleteRollout_Call {
+func (_e *MockStore_Expecter) DeleteRollout(ctx any, r any) *MockStore_DeleteRollout_Call {
 	return &MockStore_DeleteRollout_Call{Call: _e.mock.On("DeleteRollout", ctx, r)}
 }
 
@@ -1223,7 +1232,7 @@ type MockStore_DeleteRule_Call struct {
 // DeleteRule is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteRuleRequest
-func (_e *MockStore_Expecter) DeleteRule(ctx interface{}, r interface{}) *MockStore_DeleteRule_Call {
+func (_e *MockStore_Expecter) DeleteRule(ctx any, r any) *MockStore_DeleteRule_Call {
 	return &MockStore_DeleteRule_Call{Call: _e.mock.On("DeleteRule", ctx, r)}
 }
 
@@ -1280,7 +1289,7 @@ type MockStore_DeleteSegment_Call struct {
 // DeleteSegment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteSegmentRequest
-func (_e *MockStore_Expecter) DeleteSegment(ctx interface{}, r interface{}) *MockStore_DeleteSegment_Call {
+func (_e *MockStore_Expecter) DeleteSegment(ctx any, r any) *MockStore_DeleteSegment_Call {
 	return &MockStore_DeleteSegment_Call{Call: _e.mock.On("DeleteSegment", ctx, r)}
 }
 
@@ -1337,7 +1346,7 @@ type MockStore_DeleteVariant_Call struct {
 // DeleteVariant is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.DeleteVariantRequest
-func (_e *MockStore_Expecter) DeleteVariant(ctx interface{}, r interface{}) *MockStore_DeleteVariant_Call {
+func (_e *MockStore_Expecter) DeleteVariant(ctx any, r any) *MockStore_DeleteVariant_Call {
 	return &MockStore_DeleteVariant_Call{Call: _e.mock.On("DeleteVariant", ctx, r)}
 }
 
@@ -1406,7 +1415,7 @@ type MockStore_GetEvaluationDistributions_Call struct {
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
 //   - rule storage.IDRequest
-func (_e *MockStore_Expecter) GetEvaluationDistributions(ctx interface{}, flag interface{}, rule interface{}) *MockStore_GetEvaluationDistributions_Call {
+func (_e *MockStore_Expecter) GetEvaluationDistributions(ctx any, flag any, rule any) *MockStore_GetEvaluationDistributions_Call {
 	return &MockStore_GetEvaluationDistributions_Call{Call: _e.mock.On("GetEvaluationDistributions", ctx, flag, rule)}
 }
 
@@ -1479,7 +1488,7 @@ type MockStore_GetEvaluationRollouts_Call struct {
 // GetEvaluationRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStore_Expecter) GetEvaluationRollouts(ctx interface{}, flag interface{}) *MockStore_GetEvaluationRollouts_Call {
+func (_e *MockStore_Expecter) GetEvaluationRollouts(ctx any, flag any) *MockStore_GetEvaluationRollouts_Call {
 	return &MockStore_GetEvaluationRollouts_Call{Call: _e.mock.On("GetEvaluationRollouts", ctx, flag)}
 }
 
@@ -1547,7 +1556,7 @@ type MockStore_GetEvaluationRules_Call struct {
 // GetEvaluationRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStore_Expecter) GetEvaluationRules(ctx interface{}, flag interface{}) *MockStore_GetEvaluationRules_Call {
+func (_e *MockStore_Expecter) GetEvaluationRules(ctx any, flag any) *MockStore_GetEvaluationRules_Call {
 	return &MockStore_GetEvaluationRules_Call{Call: _e.mock.On("GetEvaluationRules", ctx, flag)}
 }
 
@@ -1615,7 +1624,7 @@ type MockStore_GetFlag_Call struct {
 // GetFlag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req storage.ResourceRequest
-func (_e *MockStore_Expecter) GetFlag(ctx interface{}, req interface{}) *MockStore_GetFlag_Call {
+func (_e *MockStore_Expecter) GetFlag(ctx any, req any) *MockStore_GetFlag_Call {
 	return &MockStore_GetFlag_Call{Call: _e.mock.On("GetFlag", ctx, req)}
 }
 
@@ -1683,7 +1692,7 @@ type MockStore_GetNamespace_Call struct {
 // GetNamespace is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
-func (_e *MockStore_Expecter) GetNamespace(ctx interface{}, ns interface{}) *MockStore_GetNamespace_Call {
+func (_e *MockStore_Expecter) GetNamespace(ctx any, ns any) *MockStore_GetNamespace_Call {
 	return &MockStore_GetNamespace_Call{Call: _e.mock.On("GetNamespace", ctx, ns)}
 }
 
@@ -1752,7 +1761,7 @@ type MockStore_GetRollout_Call struct {
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
 //   - id string
-func (_e *MockStore_Expecter) GetRollout(ctx interface{}, ns interface{}, id interface{}) *MockStore_GetRollout_Call {
+func (_e *MockStore_Expecter) GetRollout(ctx any, ns any, id any) *MockStore_GetRollout_Call {
 	return &MockStore_GetRollout_Call{Call: _e.mock.On("GetRollout", ctx, ns, id)}
 }
 
@@ -1826,7 +1835,7 @@ type MockStore_GetRule_Call struct {
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
 //   - id string
-func (_e *MockStore_Expecter) GetRule(ctx interface{}, ns interface{}, id interface{}) *MockStore_GetRule_Call {
+func (_e *MockStore_Expecter) GetRule(ctx any, ns any, id any) *MockStore_GetRule_Call {
 	return &MockStore_GetRule_Call{Call: _e.mock.On("GetRule", ctx, ns, id)}
 }
 
@@ -1899,7 +1908,7 @@ type MockStore_GetSegment_Call struct {
 // GetSegment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req storage.ResourceRequest
-func (_e *MockStore_Expecter) GetSegment(ctx interface{}, req interface{}) *MockStore_GetSegment_Call {
+func (_e *MockStore_Expecter) GetSegment(ctx any, req any) *MockStore_GetSegment_Call {
 	return &MockStore_GetSegment_Call{Call: _e.mock.On("GetSegment", ctx, req)}
 }
 
@@ -1965,7 +1974,7 @@ type MockStore_GetVersion_Call struct {
 // GetVersion is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
-func (_e *MockStore_Expecter) GetVersion(ctx interface{}, ns interface{}) *MockStore_GetVersion_Call {
+func (_e *MockStore_Expecter) GetVersion(ctx any, ns any) *MockStore_GetVersion_Call {
 	return &MockStore_GetVersion_Call{Call: _e.mock.On("GetVersion", ctx, ns)}
 }
 
@@ -2031,7 +2040,7 @@ type MockStore_ListFlags_Call struct {
 // ListFlags is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.NamespaceRequest]
-func (_e *MockStore_Expecter) ListFlags(ctx interface{}, req interface{}) *MockStore_ListFlags_Call {
+func (_e *MockStore_Expecter) ListFlags(ctx any, req any) *MockStore_ListFlags_Call {
 	return &MockStore_ListFlags_Call{Call: _e.mock.On("ListFlags", ctx, req)}
 }
 
@@ -2097,7 +2106,7 @@ type MockStore_ListNamespaces_Call struct {
 // ListNamespaces is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.ReferenceRequest]
-func (_e *MockStore_Expecter) ListNamespaces(ctx interface{}, req interface{}) *MockStore_ListNamespaces_Call {
+func (_e *MockStore_Expecter) ListNamespaces(ctx any, req any) *MockStore_ListNamespaces_Call {
 	return &MockStore_ListNamespaces_Call{Call: _e.mock.On("ListNamespaces", ctx, req)}
 }
 
@@ -2163,7 +2172,7 @@ type MockStore_ListRollouts_Call struct {
 // ListRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.ResourceRequest]
-func (_e *MockStore_Expecter) ListRollouts(ctx interface{}, req interface{}) *MockStore_ListRollouts_Call {
+func (_e *MockStore_Expecter) ListRollouts(ctx any, req any) *MockStore_ListRollouts_Call {
 	return &MockStore_ListRollouts_Call{Call: _e.mock.On("ListRollouts", ctx, req)}
 }
 
@@ -2229,7 +2238,7 @@ type MockStore_ListRules_Call struct {
 // ListRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.ResourceRequest]
-func (_e *MockStore_Expecter) ListRules(ctx interface{}, req interface{}) *MockStore_ListRules_Call {
+func (_e *MockStore_Expecter) ListRules(ctx any, req any) *MockStore_ListRules_Call {
 	return &MockStore_ListRules_Call{Call: _e.mock.On("ListRules", ctx, req)}
 }
 
@@ -2295,7 +2304,7 @@ type MockStore_ListSegments_Call struct {
 // ListSegments is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.NamespaceRequest]
-func (_e *MockStore_Expecter) ListSegments(ctx interface{}, req interface{}) *MockStore_ListSegments_Call {
+func (_e *MockStore_Expecter) ListSegments(ctx any, req any) *MockStore_ListSegments_Call {
 	return &MockStore_ListSegments_Call{Call: _e.mock.On("ListSegments", ctx, req)}
 }
 
@@ -2352,7 +2361,7 @@ type MockStore_OrderRollouts_Call struct {
 // OrderRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.OrderRolloutsRequest
-func (_e *MockStore_Expecter) OrderRollouts(ctx interface{}, r interface{}) *MockStore_OrderRollouts_Call {
+func (_e *MockStore_Expecter) OrderRollouts(ctx any, r any) *MockStore_OrderRollouts_Call {
 	return &MockStore_OrderRollouts_Call{Call: _e.mock.On("OrderRollouts", ctx, r)}
 }
 
@@ -2409,7 +2418,7 @@ type MockStore_OrderRules_Call struct {
 // OrderRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.OrderRulesRequest
-func (_e *MockStore_Expecter) OrderRules(ctx interface{}, r interface{}) *MockStore_OrderRules_Call {
+func (_e *MockStore_Expecter) OrderRules(ctx any, r any) *MockStore_OrderRules_Call {
 	return &MockStore_OrderRules_Call{Call: _e.mock.On("OrderRules", ctx, r)}
 }
 
@@ -2521,7 +2530,7 @@ type MockStore_UpdateConstraint_Call struct {
 // UpdateConstraint is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateConstraintRequest
-func (_e *MockStore_Expecter) UpdateConstraint(ctx interface{}, r interface{}) *MockStore_UpdateConstraint_Call {
+func (_e *MockStore_Expecter) UpdateConstraint(ctx any, r any) *MockStore_UpdateConstraint_Call {
 	return &MockStore_UpdateConstraint_Call{Call: _e.mock.On("UpdateConstraint", ctx, r)}
 }
 
@@ -2589,7 +2598,7 @@ type MockStore_UpdateDistribution_Call struct {
 // UpdateDistribution is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateDistributionRequest
-func (_e *MockStore_Expecter) UpdateDistribution(ctx interface{}, r interface{}) *MockStore_UpdateDistribution_Call {
+func (_e *MockStore_Expecter) UpdateDistribution(ctx any, r any) *MockStore_UpdateDistribution_Call {
 	return &MockStore_UpdateDistribution_Call{Call: _e.mock.On("UpdateDistribution", ctx, r)}
 }
 
@@ -2657,7 +2666,7 @@ type MockStore_UpdateFlag_Call struct {
 // UpdateFlag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateFlagRequest
-func (_e *MockStore_Expecter) UpdateFlag(ctx interface{}, r interface{}) *MockStore_UpdateFlag_Call {
+func (_e *MockStore_Expecter) UpdateFlag(ctx any, r any) *MockStore_UpdateFlag_Call {
 	return &MockStore_UpdateFlag_Call{Call: _e.mock.On("UpdateFlag", ctx, r)}
 }
 
@@ -2725,7 +2734,7 @@ type MockStore_UpdateNamespace_Call struct {
 // UpdateNamespace is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateNamespaceRequest
-func (_e *MockStore_Expecter) UpdateNamespace(ctx interface{}, r interface{}) *MockStore_UpdateNamespace_Call {
+func (_e *MockStore_Expecter) UpdateNamespace(ctx any, r any) *MockStore_UpdateNamespace_Call {
 	return &MockStore_UpdateNamespace_Call{Call: _e.mock.On("UpdateNamespace", ctx, r)}
 }
 
@@ -2793,7 +2802,7 @@ type MockStore_UpdateRollout_Call struct {
 // UpdateRollout is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateRolloutRequest
-func (_e *MockStore_Expecter) UpdateRollout(ctx interface{}, r interface{}) *MockStore_UpdateRollout_Call {
+func (_e *MockStore_Expecter) UpdateRollout(ctx any, r any) *MockStore_UpdateRollout_Call {
 	return &MockStore_UpdateRollout_Call{Call: _e.mock.On("UpdateRollout", ctx, r)}
 }
 
@@ -2861,7 +2870,7 @@ type MockStore_UpdateRule_Call struct {
 // UpdateRule is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateRuleRequest
-func (_e *MockStore_Expecter) UpdateRule(ctx interface{}, r interface{}) *MockStore_UpdateRule_Call {
+func (_e *MockStore_Expecter) UpdateRule(ctx any, r any) *MockStore_UpdateRule_Call {
 	return &MockStore_UpdateRule_Call{Call: _e.mock.On("UpdateRule", ctx, r)}
 }
 
@@ -2929,7 +2938,7 @@ type MockStore_UpdateSegment_Call struct {
 // UpdateSegment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateSegmentRequest
-func (_e *MockStore_Expecter) UpdateSegment(ctx interface{}, r interface{}) *MockStore_UpdateSegment_Call {
+func (_e *MockStore_Expecter) UpdateSegment(ctx any, r any) *MockStore_UpdateSegment_Call {
 	return &MockStore_UpdateSegment_Call{Call: _e.mock.On("UpdateSegment", ctx, r)}
 }
 
@@ -2997,7 +3006,7 @@ type MockStore_UpdateVariant_Call struct {
 // UpdateVariant is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *flipt.UpdateVariantRequest
-func (_e *MockStore_Expecter) UpdateVariant(ctx interface{}, r interface{}) *MockStore_UpdateVariant_Call {
+func (_e *MockStore_Expecter) UpdateVariant(ctx any, r any) *MockStore_UpdateVariant_Call {
 	return &MockStore_UpdateVariant_Call{Call: _e.mock.On("UpdateVariant", ctx, r)}
 }
 

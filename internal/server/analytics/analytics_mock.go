@@ -16,10 +16,19 @@ func NewMockClient(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockClient {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockClient{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -81,7 +90,7 @@ type MockClient_GetFlagEvaluationsCount_Call struct {
 // GetFlagEvaluationsCount is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *FlagEvaluationsCountRequest
-func (_e *MockClient_Expecter) GetFlagEvaluationsCount(ctx interface{}, req interface{}) *MockClient_GetFlagEvaluationsCount_Call {
+func (_e *MockClient_Expecter) GetFlagEvaluationsCount(ctx any, req any) *MockClient_GetFlagEvaluationsCount_Call {
 	return &MockClient_GetFlagEvaluationsCount_Call{Call: _e.mock.On("GetFlagEvaluationsCount", ctx, req)}
 }
 

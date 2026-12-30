@@ -18,10 +18,19 @@ func NewMockStorer(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStorer {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStorer{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -76,7 +85,7 @@ type MockStorer_GetEvaluationDistributions_Call struct {
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
 //   - ruleID storage.IDRequest
-func (_e *MockStorer_Expecter) GetEvaluationDistributions(ctx interface{}, flag interface{}, ruleID interface{}) *MockStorer_GetEvaluationDistributions_Call {
+func (_e *MockStorer_Expecter) GetEvaluationDistributions(ctx any, flag any, ruleID any) *MockStorer_GetEvaluationDistributions_Call {
 	return &MockStorer_GetEvaluationDistributions_Call{Call: _e.mock.On("GetEvaluationDistributions", ctx, flag, ruleID)}
 }
 
@@ -149,7 +158,7 @@ type MockStorer_GetEvaluationRollouts_Call struct {
 // GetEvaluationRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStorer_Expecter) GetEvaluationRollouts(ctx interface{}, flag interface{}) *MockStorer_GetEvaluationRollouts_Call {
+func (_e *MockStorer_Expecter) GetEvaluationRollouts(ctx any, flag any) *MockStorer_GetEvaluationRollouts_Call {
 	return &MockStorer_GetEvaluationRollouts_Call{Call: _e.mock.On("GetEvaluationRollouts", ctx, flag)}
 }
 
@@ -217,7 +226,7 @@ type MockStorer_GetEvaluationRules_Call struct {
 // GetEvaluationRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStorer_Expecter) GetEvaluationRules(ctx interface{}, flag interface{}) *MockStorer_GetEvaluationRules_Call {
+func (_e *MockStorer_Expecter) GetEvaluationRules(ctx any, flag any) *MockStorer_GetEvaluationRules_Call {
 	return &MockStorer_GetEvaluationRules_Call{Call: _e.mock.On("GetEvaluationRules", ctx, flag)}
 }
 
@@ -285,7 +294,7 @@ type MockStorer_GetFlag_Call struct {
 // GetFlag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockStorer_Expecter) GetFlag(ctx interface{}, flag interface{}) *MockStorer_GetFlag_Call {
+func (_e *MockStorer_Expecter) GetFlag(ctx any, flag any) *MockStorer_GetFlag_Call {
 	return &MockStorer_GetFlag_Call{Call: _e.mock.On("GetFlag", ctx, flag)}
 }
 

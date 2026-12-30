@@ -18,10 +18,19 @@ func NewMockEvaluationStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockEvaluationStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockEvaluationStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -76,7 +85,7 @@ type MockEvaluationStore_GetEvaluationDistributions_Call struct {
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
 //   - rule storage.IDRequest
-func (_e *MockEvaluationStore_Expecter) GetEvaluationDistributions(ctx interface{}, flag interface{}, rule interface{}) *MockEvaluationStore_GetEvaluationDistributions_Call {
+func (_e *MockEvaluationStore_Expecter) GetEvaluationDistributions(ctx any, flag any, rule any) *MockEvaluationStore_GetEvaluationDistributions_Call {
 	return &MockEvaluationStore_GetEvaluationDistributions_Call{Call: _e.mock.On("GetEvaluationDistributions", ctx, flag, rule)}
 }
 
@@ -149,7 +158,7 @@ type MockEvaluationStore_GetEvaluationRollouts_Call struct {
 // GetEvaluationRollouts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockEvaluationStore_Expecter) GetEvaluationRollouts(ctx interface{}, flag interface{}) *MockEvaluationStore_GetEvaluationRollouts_Call {
+func (_e *MockEvaluationStore_Expecter) GetEvaluationRollouts(ctx any, flag any) *MockEvaluationStore_GetEvaluationRollouts_Call {
 	return &MockEvaluationStore_GetEvaluationRollouts_Call{Call: _e.mock.On("GetEvaluationRollouts", ctx, flag)}
 }
 
@@ -217,7 +226,7 @@ type MockEvaluationStore_GetEvaluationRules_Call struct {
 // GetEvaluationRules is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flag storage.ResourceRequest
-func (_e *MockEvaluationStore_Expecter) GetEvaluationRules(ctx interface{}, flag interface{}) *MockEvaluationStore_GetEvaluationRules_Call {
+func (_e *MockEvaluationStore_Expecter) GetEvaluationRules(ctx any, flag any) *MockEvaluationStore_GetEvaluationRules_Call {
 	return &MockEvaluationStore_GetEvaluationRules_Call{Call: _e.mock.On("GetEvaluationRules", ctx, flag)}
 }
 
@@ -283,7 +292,7 @@ type MockEvaluationStore_GetVersion_Call struct {
 // GetVersion is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ns storage.NamespaceRequest
-func (_e *MockEvaluationStore_Expecter) GetVersion(ctx interface{}, ns interface{}) *MockEvaluationStore_GetVersion_Call {
+func (_e *MockEvaluationStore_Expecter) GetVersion(ctx any, ns any) *MockEvaluationStore_GetVersion_Call {
 	return &MockEvaluationStore_GetVersion_Call{Call: _e.mock.On("GetVersion", ctx, ns)}
 }
 
@@ -349,7 +358,7 @@ type MockEvaluationStore_ListFlags_Call struct {
 // ListFlags is a helper method to define mock.On call
 //   - ctx context.Context
 //   - req *storage.ListRequest[storage.NamespaceRequest]
-func (_e *MockEvaluationStore_Expecter) ListFlags(ctx interface{}, req interface{}) *MockEvaluationStore_ListFlags_Call {
+func (_e *MockEvaluationStore_Expecter) ListFlags(ctx any, req any) *MockEvaluationStore_ListFlags_Call {
 	return &MockEvaluationStore_ListFlags_Call{Call: _e.mock.On("ListFlags", ctx, req)}
 }
 

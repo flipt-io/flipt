@@ -19,10 +19,19 @@ func NewMockPrivateClient(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockPrivateClient {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockPrivateClient{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -83,9 +92,9 @@ type MockPrivateClient_GetAuthorizationToken_Call struct {
 //   - ctx context.Context
 //   - params *ecr.GetAuthorizationTokenInput
 //   - optFns ...func(*ecr.Options)
-func (_e *MockPrivateClient_Expecter) GetAuthorizationToken(ctx interface{}, params interface{}, optFns ...interface{}) *MockPrivateClient_GetAuthorizationToken_Call {
+func (_e *MockPrivateClient_Expecter) GetAuthorizationToken(ctx any, params any, optFns ...any) *MockPrivateClient_GetAuthorizationToken_Call {
 	return &MockPrivateClient_GetAuthorizationToken_Call{Call: _e.mock.On("GetAuthorizationToken",
-		append([]interface{}{ctx, params}, optFns...)...)}
+		append([]any{ctx, params}, optFns...)...)}
 }
 
 func (_c *MockPrivateClient_GetAuthorizationToken_Call) Run(run func(ctx context.Context, params *ecr.GetAuthorizationTokenInput, optFns ...func(*ecr.Options))) *MockPrivateClient_GetAuthorizationToken_Call {
@@ -129,10 +138,19 @@ func NewMockPublicClient(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockPublicClient {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockPublicClient{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -193,9 +211,9 @@ type MockPublicClient_GetAuthorizationToken_Call struct {
 //   - ctx context.Context
 //   - params *ecrpublic.GetAuthorizationTokenInput
 //   - optFns ...func(*ecrpublic.Options)
-func (_e *MockPublicClient_Expecter) GetAuthorizationToken(ctx interface{}, params interface{}, optFns ...interface{}) *MockPublicClient_GetAuthorizationToken_Call {
+func (_e *MockPublicClient_Expecter) GetAuthorizationToken(ctx any, params any, optFns ...any) *MockPublicClient_GetAuthorizationToken_Call {
 	return &MockPublicClient_GetAuthorizationToken_Call{Call: _e.mock.On("GetAuthorizationToken",
-		append([]interface{}{ctx, params}, optFns...)...)}
+		append([]any{ctx, params}, optFns...)...)}
 }
 
 func (_c *MockPublicClient_GetAuthorizationToken_Call) Run(run func(ctx context.Context, params *ecrpublic.GetAuthorizationTokenInput, optFns ...func(*ecrpublic.Options))) *MockPublicClient_GetAuthorizationToken_Call {
@@ -239,10 +257,19 @@ func NewMockClient(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockClient {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockClient{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -299,7 +326,7 @@ type MockClient_GetAuthorizationToken_Call struct {
 
 // GetAuthorizationToken is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockClient_Expecter) GetAuthorizationToken(ctx interface{}) *MockClient_GetAuthorizationToken_Call {
+func (_e *MockClient_Expecter) GetAuthorizationToken(ctx any) *MockClient_GetAuthorizationToken_Call {
 	return &MockClient_GetAuthorizationToken_Call{Call: _e.mock.On("GetAuthorizationToken", ctx)}
 }
 
