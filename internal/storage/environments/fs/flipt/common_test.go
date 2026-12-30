@@ -201,6 +201,21 @@ func Test_parseNamespace(t *testing.T) {
 		assert.Len(t, docs, 1)
 		assert.Equal(t, ext.DefaultNamespace, docs[0].Namespace)
 	})
+
+	t.Run("sets default namespace when namespace is omitted", func(t *testing.T) {
+		fs := fstesting.NewFilesystem(
+			t,
+			fstesting.WithDirectory(
+				"default",
+				fstesting.WithFile("features.yaml", "version: \"1.6\"\nflags: []\n"),
+			),
+		)
+
+		docs, err := parseNamespace(ctx, fs, "default")
+		require.NoError(t, err)
+		assert.Len(t, docs, 1)
+		assert.Equal(t, ext.DefaultNamespace, docs[0].Namespace)
+	})
 }
 
 func Test_newAny(t *testing.T) {

@@ -424,6 +424,39 @@ func Test_NamespaceStorage_RejectsUnsafeKeys(t *testing.T) {
 	}
 }
 
+func Test_NamespaceStorage_MissingNamespaceDefaultsToDefault(t *testing.T) {
+	ctx := t.Context()
+	storage := fs.NewNamespaceStorage(zaptest.NewLogger(t))
+	filesystem := fstesting.NewFilesystem(
+		t,
+		fstesting.WithDirectory("default", fstesting.WithFile("features.yaml", `version: "1.6"
+flags: []
+`)),
+		fstesting.WithDirectory("team_a", fstesting.WithFile("features.yaml", teamAContents)),
+	)
+
+	ns, err := storage.GetNamespace(ctx, filesystem, "default")
+	require.NoError(t, err)
+	assert.Equal(t, "default", ns.Key)
+	assert.True(t, *ns.Protected)
+
+	items, err := storage.ListNamespaces(ctx, filesystem)
+	require.NoError(t, err)
+	keys := make([]string, 0, len(items))
+	for _, item := range items {
+		keys = append(keys, item.Key)
+	}
+	assert.ElementsMatch(t, []string{"default", "team_a"}, keys)
+
+	require.NoError(t, storage.PutNamespace(ctx, filesystem, &rpcenvironments.Namespace{
+		Key:  "default",
+		Name: "Default",
+	}))
+	ns, err = storage.GetNamespace(ctx, filesystem, "default")
+	require.NoError(t, err)
+	assert.Equal(t, "Default", ns.Name)
+}
+
 func Test_NamespaceStorage_ExistingKeyCanBeCleanedUp(t *testing.T) {
 	// Namespaces created before keys were validated can still be read,
 	// updated and deleted, even though new namespaces cannot use such keys.
