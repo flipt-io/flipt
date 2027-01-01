@@ -2,14 +2,18 @@ import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { SortingState } from '@tanstack/react-table';
 
+import { segmentsApi } from '~/app/segments/segmentsApi';
+
 import { IFlag, IFlagList } from '~/types/Flag';
 import { INamespaceList } from '~/types/Namespace';
 import { IResourceListResponse, IResourceResponse } from '~/types/Resource';
 import { IRollout } from '~/types/Rollout';
 import { IRule } from '~/types/Rule';
+import { ISegment } from '~/types/Segment';
 
 import { RootState } from '~/store';
 import { baseQuery } from '~/utils/redux-rtk';
+import { flagReferencedSegmentKeys } from '~/utils/segmentReferences';
 import { uuid } from '~/utils/uuid';
 
 const initialTableState: {
@@ -202,7 +206,11 @@ export const flagsApi = createApi({
         }
       ]
     }),
-    // copy the flag from one namespace to another one
+    // copy the flag from one namespace to another one. The flag payload
+    // includes its rules and rollouts verbatim; when
+    // `copyReferencedSegments` is set, segments referenced by those rules
+    // and rollouts that are missing in the destination are copied first
+    // (the backend rejects a flag referencing unknown segments).
     copyFlag: builder.mutation<
       void,
       {
@@ -216,9 +224,15 @@ export const flagsApi = createApi({
           namespaceKey: string;
           flagKey: string;
         };
+        copyReferencedSegments?: boolean;
       }
     >({
-      queryFn: async ({ from, to }, _api, _extraOptions, baseQuery) => {
+      queryFn: async (
+        { from, to, copyReferencedSegments },
+        api,
+        _extraOptions,
+        baseQuery
+      ) => {
         let resp = await baseQuery({
           url: `/${from.environmentKey}/namespaces/${from.namespaceKey}/resources/flipt.core.Flag/${from.flagKey}`,
           method: 'GET'
@@ -232,20 +246,115 @@ export const flagsApi = createApi({
           revision: string;
         };
 
-        resp = await baseQuery({
-          url: `/${to.environmentKey}/namespaces`,
-          method: 'GET'
-        });
-        if (resp.error) {
-          return { error: resp.error };
+        const fetchDestinationRevision = async () => {
+          const revisionResp = await baseQuery({
+            url: `/${to.environmentKey}/namespaces`,
+            method: 'GET'
+          });
+          if (revisionResp.error) {
+            return { error: revisionResp.error };
+          }
+          return {
+            revision: (revisionResp.data as INamespaceList).revision
+          };
+        };
+
+        let { revision: destinationRevision, error: revisionError } =
+          await fetchDestinationRevision();
+        if (revisionError) {
+          return { error: revisionError };
         }
 
-        const destination = resp.data as INamespaceList;
+        let copiedSegment = false;
+
+        if (copyReferencedSegments) {
+          const referencedSegmentKeys = flagReferencedSegmentKeys(
+            res.resource.payload
+          );
+
+          if (referencedSegmentKeys.length > 0) {
+            resp = await baseQuery({
+              url: `/${to.environmentKey}/namespaces/${to.namespaceKey}/resources/flipt.core.Segment`,
+              method: 'GET'
+            });
+            if (resp.error) {
+              return { error: resp.error };
+            }
+
+            const existingSegmentKeys = new Set(
+              (resp.data as IResourceListResponse<ISegment>).resources?.map(
+                ({ key }) => key
+              ) ?? []
+            );
+
+            for (const segmentKey of referencedSegmentKeys) {
+              if (existingSegmentKeys.has(segmentKey)) {
+                continue;
+              }
+
+              resp = await baseQuery({
+                url: `/${from.environmentKey}/namespaces/${from.namespaceKey}/resources/flipt.core.Segment/${segmentKey}`,
+                method: 'GET'
+              });
+              if (resp.error) {
+                return { error: resp.error };
+              }
+
+              const segment = resp.data as {
+                resource: { payload: ISegment; key: string };
+                revision: string;
+              };
+
+              // Each create advances the destination revision, so refresh
+              // it before the next create instead of reusing a stale one.
+              if (copiedSegment) {
+                const refreshed = await fetchDestinationRevision();
+                if (refreshed.error) {
+                  return { error: refreshed.error };
+                }
+                destinationRevision = refreshed.revision;
+              }
+
+              resp = await baseQuery({
+                url: `/${to.environmentKey}/namespaces/${to.namespaceKey}/resources`,
+                method: 'POST',
+                body: {
+                  key: segment.resource.key,
+                  payload: segment.resource.payload,
+                  revision: destinationRevision
+                }
+              });
+              if (resp.error) {
+                return { error: resp.error };
+              }
+
+              copiedSegment = true;
+              existingSegmentKeys.add(segmentKey);
+            }
+
+            if (copiedSegment) {
+              api.dispatch(
+                segmentsApi.util.invalidateTags([
+                  {
+                    type: 'Segment',
+                    id: to.environmentKey + '/' + to.namespaceKey
+                  }
+                ])
+              );
+
+              const refreshed = await fetchDestinationRevision();
+              if (refreshed.error) {
+                return { error: refreshed.error };
+              }
+              destinationRevision = refreshed.revision;
+            }
+          }
+        }
 
         const data = {
           key: res.resource.key,
           payload: res.resource.payload,
-          revision: destination.revision
+          revision: destinationRevision
         };
 
         resp = await baseQuery({

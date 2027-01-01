@@ -2,6 +2,7 @@ import { FlagType, IFlag } from '~/types/Flag';
 import { RolloutType } from '~/types/Rollout';
 
 import {
+  flagReferencedSegmentKeys,
   flagReferencesSegment,
   flagsReferencingSegment
 } from './segmentReferences';
@@ -67,6 +68,50 @@ describe('flagReferencesSegment', () => {
     };
 
     expect(flagReferencesSegment(flag, 'beta-users')).toBe(false);
+  });
+});
+
+describe('flagReferencedSegmentKeys', () => {
+  it('collects segments from rules and rollouts in first-appearance order', () => {
+    const flag = {
+      ...baseFlag('checkout'),
+      rules: [
+        { segments: ['beta-users', 'internal-users'], distributions: [] },
+        { segments: ['beta-users'], distributions: [] }
+      ],
+      rollouts: [
+        {
+          type: RolloutType.SEGMENT,
+          segment: { segments: ['internal-users', 'pricing'], value: true }
+        },
+        {
+          type: RolloutType.THRESHOLD,
+          threshold: { percentage: 50, value: true }
+        }
+      ]
+    };
+
+    expect(flagReferencedSegmentKeys(flag)).toEqual([
+      'beta-users',
+      'internal-users',
+      'pricing'
+    ]);
+  });
+
+  it('returns an empty list when the flag references no segments', () => {
+    expect(flagReferencedSegmentKeys(baseFlag('search'))).toEqual([]);
+    expect(
+      flagReferencedSegmentKeys({
+        ...baseFlag('search'),
+        rules: [{ segments: [], distributions: [] }],
+        rollouts: [
+          {
+            type: RolloutType.THRESHOLD,
+            threshold: { percentage: 10, value: false }
+          }
+        ]
+      })
+    ).toEqual([]);
   });
 });
 

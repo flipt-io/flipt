@@ -42,8 +42,11 @@ type CopyResourcePanelProps = {
   handleCopy: (target: {
     environmentKey: string;
     namespaceKey: string;
+    copyReferencedSegments: boolean;
   }) => Promise<any>;
   onSuccess?: () => void;
+  // When non-empty, an "also copy referenced segments" checkbox is shown.
+  referencedSegmentKeys?: string[];
 };
 
 function toSelectableEnvironment(
@@ -65,8 +68,15 @@ function toSelectableNamespace(namespace: INamespace): SelectableNamespace {
 }
 
 export default function CopyResourcePanel(props: CopyResourcePanelProps) {
-  const { open, setOpen, panelMessage, panelType, onSuccess, handleCopy } =
-    props;
+  const {
+    open,
+    setOpen,
+    panelMessage,
+    panelType,
+    referencedSegmentKeys,
+    onSuccess,
+    handleCopy
+  } = props;
 
   const { setError, clearError } = useError();
 
@@ -106,6 +116,7 @@ export default function CopyResourcePanel(props: CopyResourcePanelProps) {
     useState<SelectableEnvironment>();
   const [selectedNamespace, setSelectedNamespace] =
     useState<SelectableNamespace>();
+  const [copyReferencedSegments, setCopyReferencedSegments] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const isCopyingRef = useRef(false);
   const shouldLoadRemoteNamespaces =
@@ -144,6 +155,7 @@ export default function CopyResourcePanel(props: CopyResourcePanelProps) {
 
     setSelectedEnvironment(undefined);
     setSelectedNamespace(undefined);
+    setCopyReferencedSegments(false);
   }, [open]);
 
   useEffect(() => {
@@ -227,7 +239,9 @@ export default function CopyResourcePanel(props: CopyResourcePanelProps) {
 
     return handleCopy({
       environmentKey: selectedEnvironment.key,
-      namespaceKey: selectedNamespace.key
+      namespaceKey: selectedNamespace.key,
+      copyReferencedSegments:
+        !!referencedSegmentKeys?.length && copyReferencedSegments
     });
   };
 
@@ -324,6 +338,31 @@ export default function CopyResourcePanel(props: CopyResourcePanelProps) {
               </p>
             )}
           </div>
+          {!!referencedSegmentKeys?.length && (
+            <div className="flex items-start">
+              <input
+                type="checkbox"
+                id="copyReferencedSegments"
+                name="copyReferencedSegments"
+                className="border mr-2 mt-0.5 rounded checked:bg-brand accent-brand focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[1px] focus:ring-2 focus:ring-brand focus:border-brand transition disabled:opacity-80 disabled:cursor-not-allowed"
+                checked={copyReferencedSegments}
+                onChange={(event) =>
+                  setCopyReferencedSegments(event.target.checked)
+                }
+              />
+              <label
+                htmlFor="copyReferencedSegments"
+                className="text-sm select-none cursor-pointer"
+              >
+                Also copy referenced segments (
+                {referencedSegmentKeys.join(', ')})
+                <span className="block text-muted-foreground">
+                  Rules and rollouts are copied with the flag. Segments that do
+                  not already exist in the destination will be copied too.
+                </span>
+              </label>
+            </div>
+          )}
         </div>
         <DialogFooter>
           <DialogClose>Cancel</DialogClose>

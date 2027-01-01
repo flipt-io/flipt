@@ -29,6 +29,7 @@ import { FlagType, flagTypeToLabel } from '~/types/Flag';
 
 import { useError } from '~/data/hooks/error';
 import { useSuccess } from '~/data/hooks/success';
+import { flagReferencedSegmentKeys } from '~/utils/segmentReferences';
 
 import {
   useCopyFlagMutation,
@@ -124,7 +125,12 @@ export default function Flag() {
           </>
         }
         setOpen={setShowCopyFlagModal}
-        handleCopy={({ environmentKey, namespaceKey }) =>
+        referencedSegmentKeys={flagReferencedSegmentKeys(flag)}
+        handleCopy={({
+          environmentKey,
+          namespaceKey,
+          copyReferencedSegments
+        }) =>
           copyFlag({
             from: {
               environmentKey: environment.key,
@@ -135,7 +141,8 @@ export default function Flag() {
               environmentKey,
               namespaceKey,
               flagKey: flag.key
-            }
+            },
+            copyReferencedSegments
           }).unwrap()
         }
         onSuccess={() => {
