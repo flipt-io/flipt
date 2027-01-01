@@ -763,6 +763,31 @@ func withFileSecrets(fn testCaseFn) testCaseFn {
 	}
 }
 
+// withSeededSigningService keeps the same emulator alive from seeding through
+// the signing test. An implicit binding alone can stop it after setup exits.
+func withSeededSigningService(ctx context.Context, alias string, emulator, setup *dagger.Container, script string, run func(*dagger.Service) error) func() error {
+	return func() error {
+		// HTTP and gRPC run concurrently. Give each its own emulator and prevent
+		// Dagger from reusing the result of a previous seed operation.
+		id := uuid.New().String()
+		service, err := emulator.WithEnvVariable("UNIQUE", id).AsService().Start(ctx)
+		if err != nil {
+			return fmt.Errorf("start %s signing emulator: %w", alias, err)
+		}
+		defer func() { _, _ = service.Stop(ctx) }()
+
+		if _, err := setup.
+			WithEnvVariable("UNIQUE", id).
+			WithServiceBinding(alias, service).
+			WithExec([]string{"sh", "-ec", script}).
+			Sync(ctx); err != nil {
+			return fmt.Errorf("seed %s signing emulator: %w", alias, err)
+		}
+
+		return run(service)
+	}
+}
+
 func withVaultSecrets(fn testCaseFn) testCaseFn {
 	return func(ctx context.Context, client *dagger.Client, base, flipt *dagger.Container, conf testConfig) func() error {
 		// Create Vault service container
@@ -771,19 +796,16 @@ func withVaultSecrets(fn testCaseFn) testCaseFn {
 			WithEnvVariable("VAULT_DEV_ROOT_TOKEN_ID", "test-root-token").
 			WithEnvVariable("VAULT_DEV_LISTEN_ADDRESS", "0.0.0.0:8200").
 			WithExposedPort(8200).
-			WithDefaultArgs([]string{"vault", "server", "-dev"}).
-			AsService()
+			WithDefaultArgs([]string{"vault", "server", "-dev"})
 
 		// Setup container to generate GPG key and store it in Vault
-		_, err := client.Container().
+		setup := client.Container().
 			From("hashicorp/vault:1.17.5").
 			WithEnvVariable("VAULT_ADDR", "http://vault:8200").
 			WithEnvVariable("VAULT_TOKEN", "test-root-token").
-			WithServiceBinding("vault", vault).
-			WithExec([]string{"apk", "add", "--no-cache", "gnupg"}).
-			WithExec([]string{
-				"sh", "-c",
-				gpgKeyGenerationScript + `
+			WithExec([]string{"apk", "add", "--no-cache", "gnupg"})
+
+		return withSeededSigningService(ctx, "vault", vault, setup, gpgKeyGenerationScript+`
 				gpg --homedir /tmp/gpg --armor --export-secret-keys test-bot@flipt.io > /tmp/private-key.asc
 				
 				sleep 10
@@ -798,21 +820,9 @@ func withVaultSecrets(fn testCaseFn) testCaseFn {
 					echo "ERROR: Failed to store key in Vault"
 					exit 1
 				fi
-			`,
-			}).Sync(ctx)
-		if err != nil {
-			return func() error { return err }
-		}
-
-		return func() error {
-			return fn(
-				ctx,
-				client,
-				base,
-				flipt.WithServiceBinding("vault", vault),
-				conf,
-			)()
-		}
+			`, func(service *dagger.Service) error {
+			return fn(ctx, client, base, flipt.WithServiceBinding("vault", service), conf)()
+		})
 	}
 }
 
@@ -822,17 +832,14 @@ func withGCPSecrets(fn testCaseFn) testCaseFn {
 		gcpEmulator := client.Container().
 			From("ghcr.io/blackwell-systems/gcp-secret-manager-emulator:1.3").
 			WithExposedPort(9090).
-			WithDefaultArgs([]string{"/app/server", "--port", "9090"}).
-			AsService()
+			WithDefaultArgs([]string{"/app/server", "--port", "9090"})
 
 		// Setup container to generate GPG key and store it in the emulator via gRPC
-		_, err := client.Container().
+		setup := client.Container().
 			From("golang:1.27-alpine").
-			WithExec([]string{"apk", "add", "--no-cache", "gnupg"}).
-			WithServiceBinding("gcp-secretmanager", gcpEmulator).
-			WithExec([]string{
-				"sh", "-c",
-				gpgKeyGenerationScript + `
+			WithExec([]string{"apk", "add", "--no-cache", "gnupg"})
+
+		return withSeededSigningService(ctx, "gcp-secretmanager", gcpEmulator, setup, gpgKeyGenerationScript+`
 				gpg --homedir /tmp/gpg --armor --export-secret-keys test-bot@flipt.io > /tmp/private-key.asc
 
 				# Use a Go program to create the secret via the emulator gRPC API
@@ -898,21 +905,9 @@ func main() {
 }
 GOEOF
 				cd /tmp/setup && go mod init setup && go mod tidy && go run main.go
-			`,
-			}).Sync(ctx)
-		if err != nil {
-			return func() error { return err }
-		}
-
-		return func() error {
-			return fn(
-				ctx,
-				client,
-				base,
-				flipt.WithServiceBinding("gcp-secretmanager", gcpEmulator),
-				conf,
-			)()
-		}
+			`, func(service *dagger.Service) error {
+			return fn(ctx, client, base, flipt.WithServiceBinding("gcp-secretmanager", service), conf)()
+		})
 	}
 }
 
@@ -923,20 +918,17 @@ func withAWSSecrets(fn testCaseFn) testCaseFn {
 			From("localstack/localstack:4.4").
 			WithEnvVariable("SERVICES", "secretsmanager").
 			WithEnvVariable("DEFAULT_REGION", "us-east-1").
-			WithExposedPort(4566).
-			AsService()
+			WithExposedPort(4566)
 
 		// Setup container to generate GPG key and store it in LocalStack
-		_, err := client.Container().
+		setup := client.Container().
 			From("amazon/aws-cli:latest").
 			WithExec([]string{"yum", "install", "-y", "--allowerasing", "gnupg2"}).
-			WithServiceBinding("localstack", localstack).
 			WithEnvVariable("AWS_ACCESS_KEY_ID", "test").
 			WithEnvVariable("AWS_SECRET_ACCESS_KEY", "test").
-			WithEnvVariable("AWS_DEFAULT_REGION", "us-east-1").
-			WithExec([]string{
-				"sh", "-c",
-				gpgKeyGenerationScript + `
+			WithEnvVariable("AWS_DEFAULT_REGION", "us-east-1")
+
+		return withSeededSigningService(ctx, "localstack", localstack, setup, gpgKeyGenerationScript+`
 				gpg --homedir /tmp/gpg --armor --export-secret-keys test-bot@flipt.io > /tmp/private-key.asc
 
 				# Wait for LocalStack to be ready
@@ -956,25 +948,14 @@ func withAWSSecrets(fn testCaseFn) testCaseFn {
 					exit 1
 				}
 				echo "Secret stored successfully in LocalStack"
-			`,
-			}).Sync(ctx)
-		if err != nil {
-			return func() error { return err }
-		}
-
-		return func() error {
-			return fn(
-				ctx,
-				client,
-				base,
-				flipt.
-					WithServiceBinding("localstack", localstack).
-					WithEnvVariable("AWS_ACCESS_KEY_ID", "test").
-					WithEnvVariable("AWS_SECRET_ACCESS_KEY", "test").
-					WithEnvVariable("AWS_DEFAULT_REGION", "us-east-1"),
-				conf,
-			)()
-		}
+			`, func(service *dagger.Service) error {
+			flipt = flipt.
+				WithServiceBinding("localstack", service).
+				WithEnvVariable("AWS_ACCESS_KEY_ID", "test").
+				WithEnvVariable("AWS_SECRET_ACCESS_KEY", "test").
+				WithEnvVariable("AWS_DEFAULT_REGION", "us-east-1")
+			return fn(ctx, client, base, flipt, conf)()
+		})
 	}
 }
 
