@@ -60,8 +60,8 @@ func (s *NamespaceStorage) GetNamespace(ctx context.Context, fs Filesystem, key 
 			return nil, err
 		}
 
-		if doc.Namespace.GetKey() == key {
-			return rpcNamespaceFor(doc.Namespace), nil
+		if ns := ext.NamespaceOrDefault(doc.Namespace); ns.GetKey() == key {
+			return rpcNamespaceFor(ns), nil
 		}
 	}
 
@@ -78,7 +78,7 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 
-	var defaultSeen bool
+	seen := map[string]bool{}
 	for _, info := range entries {
 		if !info.IsDir() {
 			continue
@@ -108,13 +108,17 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 				return nil, err
 			}
 
-			defaultSeen = defaultSeen || doc.Namespace.GetKey() == defaultKey
+			ns := ext.NamespaceOrDefault(doc.Namespace)
+			if seen[ns.GetKey()] {
+				continue
+			}
+			seen[ns.GetKey()] = true
 
-			items = append(items, rpcNamespaceFor(doc.Namespace))
+			items = append(items, rpcNamespaceFor(ns))
 		}
 	}
 
-	if !defaultSeen {
+	if !seen[defaultKey] {
 		items = append([]*rpcenvironments.Namespace{defaultNamespace}, items...)
 	}
 
@@ -175,8 +179,9 @@ func (s *NamespaceStorage) PutNamespace(ctx context.Context, fs Filesystem, ns *
 	// If we have existing documents, update the namespace in each one
 	if len(docs) > 0 {
 		for _, doc := range docs {
-			// Update namespace info if it matches the key
-			if doc.Namespace.GetKey() == ns.Key {
+			// A document that omits `namespace` belongs to the default
+			// namespace, so compare against the normalized value.
+			if ext.NamespaceOrDefault(doc.Namespace).GetKey() == ns.Key {
 				doc.Namespace = extNamespaceFor(ns)
 			}
 

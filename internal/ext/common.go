@@ -334,8 +334,24 @@ type NamespaceEmbed struct {
 
 var DefaultNamespace = &NamespaceEmbed{&Namespace{Key: flipt.DefaultNamespace, Name: "Default"}}
 
-func (n *NamespaceEmbed) String() string {
+func (n *NamespaceEmbed) GetKey() string {
+	if n == nil || n.IsNamespace == nil {
+		return ""
+	}
+
 	return n.IsNamespace.GetKey()
+}
+
+func NamespaceOrDefault(ns *NamespaceEmbed) *NamespaceEmbed {
+	if ns.GetKey() == "" {
+		return DefaultNamespace
+	}
+
+	return ns
+}
+
+func (n *NamespaceEmbed) String() string {
+	return n.GetKey()
 }
 
 // MarshalYAML tries to type assert to either of the following types that implement
