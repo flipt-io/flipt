@@ -433,11 +433,10 @@ func (s *Snapshot) addDoc(logger *zap.Logger, doc *ext.Document) error {
 
 				evalSeg, err := storage.NewEvaluationSegment(segmentKey, segment.MatchType, evc)
 				if err != nil {
-					logger.Error("skipping segment with malformed constraint",
+					logger.Error("malformed constraint in segment will not match",
 						zap.String("namespace", namespaceKey),
 						zap.String("segment", segmentKey),
 						zap.Error(err))
-					continue
 				}
 				segments[segmentKey] = evalSeg
 
@@ -562,11 +561,10 @@ func (s *Snapshot) addDoc(logger *zap.Logger, doc *ext.Document) error {
 
 					evalSeg, err := storage.NewEvaluationSegment(segmentKey, segment.MatchType, constraints)
 					if err != nil {
-						logger.Error("skipping segment with malformed constraint",
+						logger.Error("malformed constraint in segment will not match",
 							zap.String("namespace", namespaceKey),
 							zap.String("segment", segmentKey),
 							zap.Error(err))
-						continue
 					}
 					segments[segmentKey] = evalSeg
 

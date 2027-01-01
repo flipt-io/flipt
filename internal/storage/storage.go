@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"strconv"
@@ -39,20 +40,25 @@ type EvaluationSegment struct {
 	Constraints []EvaluationConstraint `json:"constraints,omitempty"`
 }
 
-// NewEvaluationSegment constructs an EvaluationSegment and prepares all
-// constraints for evaluation. This is the only way to build a segment
-// whose constraints are guaranteed ready for matching.
+// NewEvaluationSegment constructs an EvaluationSegment and prepares its
+// constraints for evaluation on a best-effort basis.
+//
+// The segment is always returned, also when the error is non-nil: the error
+// joins the constraints that are malformed, which are left unprepared and never
+// match. Callers must keep the segment, as dropping it from a rule or rollout
+// removes a condition and makes it match more requests.
 func NewEvaluationSegment(segmentKey string, matchType core.MatchType, constraints []EvaluationConstraint) (*EvaluationSegment, error) {
+	var err error
 	for i := range constraints {
-		if err := constraints[i].PrepareForEvaluation(); err != nil {
-			return nil, fmt.Errorf("segment %q: %w", segmentKey, err)
+		if cerr := constraints[i].PrepareForEvaluation(); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("segment %q: %w", segmentKey, cerr))
 		}
 	}
 	return &EvaluationSegment{
 		SegmentKey:  segmentKey,
 		MatchType:   matchType,
 		Constraints: constraints,
-	}, nil
+	}, err
 }
 
 // EvaluationRollout represents a rollout in the form that helps with evaluation.
