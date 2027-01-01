@@ -1,4 +1,5 @@
 import { Form, Formik } from 'formik';
+import { TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router';
@@ -29,7 +30,7 @@ import { FlagType, IFlag } from '~/types/Flag';
 import { useError } from '~/data/hooks/error';
 import { useSuccess } from '~/data/hooks/success';
 import { keyValidation, requiredValidation } from '~/data/validations';
-import { cls, stringAsKey } from '~/utils/helpers';
+import { cls, isMissingDefaultVariant, stringAsKey } from '~/utils/helpers';
 
 import { FlagFormProvider } from './FlagFormContext';
 import { MetadataForm } from './MetadataForm';
@@ -474,6 +475,31 @@ export default function FlagForm(props: { flag?: IFlag }) {
                     </nav>
                   </div>
                 </div>
+                {isMissingDefaultVariant(formik.values) && (
+                  <div
+                    role="status"
+                    data-testid="missing-default-variant"
+                    className="mt-4 flex items-start gap-3 rounded-md border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950 dark:text-yellow-100"
+                  >
+                    <TriangleAlertIcon
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <p>
+                      This flag has variants but no rules or default variant, so
+                      evaluations will not return a variant.{' '}
+                      {selectedTab !== 'rules' && (
+                        <button
+                          type="button"
+                          className="font-medium underline"
+                          onClick={() => setSelectedTab('rules')}
+                        >
+                          Set a default variant
+                        </button>
+                      )}
+                    </p>
+                  </div>
+                )}
                 {selectedTab == 'variants' && <Variants variants={variants!} />}
                 {selectedTab == 'rollouts' && (
                   <Rollouts flag={flag} rollouts={rollouts!} />
