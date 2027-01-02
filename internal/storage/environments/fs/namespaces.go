@@ -25,6 +25,19 @@ var defaultNamespace = &rpcenvironments.Namespace{
 	Protected:   new(true),
 }
 
+// namespaceForDoc returns the document's namespace, defaulting to the default
+// namespace when the file omits it (matching snapshot building).
+func namespaceForDoc(doc *ext.Document) *ext.NamespaceEmbed {
+	if doc.Namespace == nil || doc.Namespace.GetKey() == "" {
+		return ext.DefaultNamespace
+	}
+	return doc.Namespace
+}
+
+func namespaceKeyForDoc(doc *ext.Document) string {
+	return namespaceForDoc(doc).GetKey()
+}
+
 type NamespaceStorage struct {
 	logger *zap.Logger
 }
@@ -60,8 +73,8 @@ func (s *NamespaceStorage) GetNamespace(ctx context.Context, fs Filesystem, key 
 			return nil, err
 		}
 
-		if doc.Namespace.GetKey() == key {
-			return rpcNamespaceFor(doc.Namespace), nil
+		if ns := namespaceForDoc(&doc); ns.GetKey() == key {
+			return rpcNamespaceFor(ns), nil
 		}
 	}
 
@@ -108,9 +121,15 @@ func (s *NamespaceStorage) ListNamespaces(ctx context.Context, fs Filesystem) (i
 				return nil, err
 			}
 
-			defaultSeen = defaultSeen || doc.Namespace.GetKey() == defaultKey
+			ns := namespaceForDoc(&doc)
+			if ns.GetKey() == defaultKey {
+				if defaultSeen {
+					continue
+				}
+				defaultSeen = true
+			}
 
-			items = append(items, rpcNamespaceFor(doc.Namespace))
+			items = append(items, rpcNamespaceFor(ns))
 		}
 	}
 
@@ -176,7 +195,7 @@ func (s *NamespaceStorage) PutNamespace(ctx context.Context, fs Filesystem, ns *
 	if len(docs) > 0 {
 		for _, doc := range docs {
 			// Update namespace info if it matches the key
-			if doc.Namespace.GetKey() == ns.Key {
+			if namespaceKeyForDoc(doc) == ns.Key {
 				doc.Namespace = extNamespaceFor(ns)
 			}
 
